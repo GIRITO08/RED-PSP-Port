@@ -1,0 +1,24 @@
+# Build artifacts
+psp_recomp/build/
+*.o
+*.elf
+*.prx
+*.SFO
+*.PBP
+
+# Temporary logs & diagnostics
+*.log
+psp_prof.txt
+PSP_PROF.TXT
+bhtrace.txt
+halt_diag.txt
+psp_diag.txt
+
+# Personal save data & local caches
+savedata*.i3d
+texcache.bin
+
+# Media / test recordings
+*.mp4
+*.avi
+*.mkv
