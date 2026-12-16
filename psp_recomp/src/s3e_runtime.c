@@ -500,7 +500,7 @@ static void update_key(int s3e_key, int down) {
     }
 }
 
-static int g_level_loaded = 0;
+int g_level_loaded = 0;
 static char g_current_level_group[128] = "";
 static uint32_t g_gameplay_frames = 0;
 static uint32_t g_last_save_ui_ms = 0;

@@ -68,7 +68,7 @@ if (Test-Path $GenDir) {
                     Start-Sleep -Milliseconds 150
                 }
             }
-            $optFlag = if ($item.Base -in @("recomp_021", "recomp_022")) { "-O3" } elseif ($item.Base -in @("recomp_001", "recomp_005", "recomp_006", "recomp_007", "recomp_hot")) { "-O2" } else { "-Os" }
+            $optFlag = if ($item.Base -in @("recomp_hot", "recomp_021", "recomp_022", "recomp_023")) { "-O3" } elseif ($item.Base -in @("recomp_001", "recomp_002", "recomp_003", "recomp_004", "recomp_005", "recomp_006", "recomp_007", "recomp_018", "recomp_019", "recomp_020", "recomp_024")) { "-O2" } else { "-Os" }
             $argArr = ($GenCFlags | ForEach-Object { if ($_ -eq "-Os") { $optFlag } else { $_ } }) + @("-c", $item.Src, "-o", $item.Obj)
             $proc = Start-Process -FilePath "$PSPDEV\bin\psp-gcc.exe" -ArgumentList $argArr -NoNewWindow -PassThru
             $null = $proc.Handle

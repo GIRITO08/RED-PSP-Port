@@ -30570,6 +30570,7 @@ void fn_0E61A4(ArmCtx *ctx) {
 }
 
 void fn_0E61D8(ArmCtx *ctx) {
+  { extern int g_menu_skip_3d; extern int g_ortho_2d; extern int g_proj_is_2d; if (g_menu_skip_3d && !g_ortho_2d && !g_proj_is_2d) { rc_set_pc_bx(ctx, ctx->r[14]); return; } }
   uint32_t r0=ctx->r[0]; uint32_t r1=ctx->r[1]; uint32_t r2=ctx->r[2]; uint32_t r3=ctx->r[3]; uint32_t r4=ctx->r[4]; uint32_t r5=ctx->r[5]; uint32_t r6=ctx->r[6]; uint32_t r7=ctx->r[7]; uint32_t r8=ctx->r[8]; uint32_t r9=ctx->r[9]; uint32_t r10=ctx->r[10]; uint32_t r11=ctx->r[11]; uint32_t r12=ctx->r[12]; uint32_t r13=ctx->r[13]; uint32_t r14=ctx->r[14]; uint32_t cpsr=ctx->cpsr; const uint32_t base=(uint32_t)ctx->image;
   { uint32_t _a = (r13 - 36u); uint32_t _wb = (r13 - 36u); rc_wr32_a(_a + 0u, r4); rc_wr32_a(_a + 4u, r5); rc_wr32_a(_a + 8u, r6); rc_wr32_a(_a + 12u, r7); rc_wr32_a(_a + 16u, r8); rc_wr32_a(_a + 20u, r9); rc_wr32_a(_a + 24u, r10); rc_wr32_a(_a + 28u, r11); rc_wr32_a(_a + 32u, r14); r13 = _wb; }
   { uint32_t _o2 = 0x6Cu; uint32_t _res = (r13 - _o2); r13 = _res; }
@@ -32664,6 +32665,7 @@ L_0E7B90:
 }
 
 void fn_0E7BB4(ArmCtx *ctx) {
+  { extern int g_menu_skip_3d; extern int g_ortho_2d; extern int g_proj_is_2d; if (g_menu_skip_3d && !g_ortho_2d && !g_proj_is_2d) { rc_set_pc_bx(ctx, ctx->r[14]); return; } }
   uint32_t r0=ctx->r[0]; uint32_t r1=ctx->r[1]; uint32_t r2=ctx->r[2]; uint32_t r3=ctx->r[3]; uint32_t r4=ctx->r[4]; uint32_t r5=ctx->r[5]; uint32_t r6=ctx->r[6]; uint32_t r7=ctx->r[7]; uint32_t r8=ctx->r[8]; uint32_t r9=ctx->r[9]; uint32_t r10=ctx->r[10]; uint32_t r11=ctx->r[11]; uint32_t r12=ctx->r[12]; uint32_t r13=ctx->r[13]; uint32_t r14=ctx->r[14]; uint32_t cpsr=ctx->cpsr; const uint32_t base=(uint32_t)ctx->image;
   { uint32_t _a = (r13 - 36u); uint32_t _wb = (r13 - 36u); rc_wr32_a(_a + 0u, r4); rc_wr32_a(_a + 4u, r5); rc_wr32_a(_a + 8u, r6); rc_wr32_a(_a + 12u, r7); rc_wr32_a(_a + 16u, r8); rc_wr32_a(_a + 20u, r9); rc_wr32_a(_a + 24u, r10); rc_wr32_a(_a + 28u, r11); rc_wr32_a(_a + 32u, r14); r13 = _wb; }
   { uint32_t _o2 = 0x34u; uint32_t _res = (r13 - _o2); r13 = _res; }

@@ -158,7 +158,7 @@ void fn_1153B8(ArmCtx *ctx) {
   r4 = r0;
   r2 = rc_rd32(r0 + 4u);
   (void)rc_sub_f(&cpsr, r2, r1, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_1153D0;
+  if ((r2) < (r1)) goto L_1153D0;
   r0 = r1;
   goto L_1153C8;
 L_1153C6:
@@ -172,7 +172,7 @@ L_1153D0:
   r5 = r1 - r2;
   r1 = r2 + r5;
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 2u)) goto L_1153EA;
+  if ((r0) >= (r1)) goto L_1153EA;
   r2 = 2u;
   if (r0 < 16u) goto L_1153E2;
   { uint32_t _c = (r0 >> 2) & 1u; r2 = r0 >> 3; cpsr = rc_set_nzc(cpsr, r2, _c); }
@@ -225,7 +225,7 @@ void fn_115426(ArmCtx *ctx) {
   r4 = r0;
   r2 = rc_rd32(r0 + 4u);
   (void)rc_sub_f(&cpsr, r2, r1, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_11543E;
+  if ((r2) < (r1)) goto L_11543E;
   r0 = r1;
   goto L_115436;
 L_115434:
@@ -239,7 +239,7 @@ L_11543E:
   r5 = r1 - r2;
   r1 = r2 + r5;
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 2u)) goto L_115458;
+  if ((r0) >= (r1)) goto L_115458;
   r2 = 2u;
   if (r0 < 16u) goto L_115450;
   { uint32_t _c = (r0 >> 2) & 1u; r2 = r0 >> 3; cpsr = rc_set_nzc(cpsr, r2, _c); }
@@ -300,7 +300,7 @@ void fn_115494(ArmCtx *ctx) {
   if (rc_cond(cpsr, 1u)) goto L_1155BC;
   r1 = rc_rd32(r5 + 8u);
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1155BC;
+  if ((r1) == (0u)) goto L_1155BC;
   r1 = rc_rd32(r0 + 60u);
   r2 = r2 << 2;
   r2 = rc_add_f(&cpsr, r1, r2, 0u);
@@ -388,7 +388,7 @@ L_115562:
 L_11556E:
   r1 = rc_rd32_a(r13 + 56u);
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_115562;
+  if ((r1) > (r0)) goto L_115562;
   r6 = 0u; cpsr = rc_set_nz(cpsr, r6);
   goto L_1157A2;
 L_115578:
@@ -455,7 +455,7 @@ L_1155EA:
   r0 = r13 + 52u;
   { uint32_t _idx = (uint32_t)((int32_t)r1 >> 5); uint32_t _w = rc_rd32(rc_rd32(r0) + (_idx << 2)); r0 = (_w >> (r1 & 31u)) & 1u; }
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1156F4;
+  if ((r0) != (0u)) goto L_1156F4;
   r0 = rc_rd32_a(base + 0x1157E4u);
   r0 = rc_rd32(r0 + 0u);
   r0 = rc_rd32(r0 + 0u);
@@ -521,7 +521,7 @@ L_1155EA:
   r3 = (uint32_t)((int32_t)r0 >> 12);
   r0 = rc_rd32((r1 + r2));
   (void)rc_sub_f(&cpsr, r3, r0, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_1156F4;
+  if ((int32_t)(r3) > (int32_t)(r0)) goto L_1156F4;
   r3 = r13 + 64u;
   r1 = rc_rd32_a(r13 + 148u);
   r0 = rc_rd16(r3 + 8u);
@@ -623,7 +623,7 @@ L_1156F6:
   r3 = (uint32_t)((int32_t)r0 >> 12);
   r0 = rc_rd32((r1 + r2));
   (void)rc_sub_f(&cpsr, r3, r0, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_115790;
+  if ((int32_t)(r3) <= (int32_t)(r0)) goto L_115790;
   r3 = r13 + 64u;
   r1 = rc_rd32_a(r13 + 132u);
   r0 = rc_rd16(r3 + 8u);
@@ -669,7 +669,7 @@ L_115790:
 L_115792:
   r0 = rc_rd32(r5 + 8u);
   (void)rc_sub_f(&cpsr, r0, r4, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_11579A;
+  if ((int32_t)(r0) <= (int32_t)(r4)) goto L_11579A;
   goto L_1155EA;
 L_11579A:
   r0 = rc_rd32_a(r13 + 84u);
@@ -682,7 +682,7 @@ L_1157A2:
   r0 = r0 << 17;
   r0 = r0 >> 17;
   (void)rc_sub_f(&cpsr, r0, r6, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_1157B0;
+  if ((int32_t)(r0) <= (int32_t)(r6)) goto L_1157B0;
   goto L_115578;
 L_1157B0:
   r4 = 0u; cpsr = rc_set_nz(cpsr, r4);
@@ -921,7 +921,7 @@ L_1158C0:
   r3 = r13;
   r7 = (uint32_t)rc_rds16((r3 + r7));
   (void)rc_sub_f(&cpsr, r7, 0u, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_11598A;
+  if ((int32_t)(r7) <= (int32_t)(0u)) goto L_11598A;
   r0 = r7;
   goto L_11598C;
 L_11598A:
@@ -953,7 +953,7 @@ L_1159AE:
   r1 |= r0;
   r5 = (uint32_t)rc_rds16((r3 + r5));
   (void)rc_sub_f(&cpsr, r5, 0u, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_1159BE;
+  if ((int32_t)(r5) <= (int32_t)(0u)) goto L_1159BE;
   r0 = r5;
   goto L_1159C0;
 L_1159BE:
@@ -964,7 +964,7 @@ L_1159C0:
   r1 |= r0;
   r4 = (uint32_t)rc_rds16((r3 + r4));
   (void)rc_sub_f(&cpsr, r4, 0u, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_1159D0;
+  if ((int32_t)(r4) <= (int32_t)(0u)) goto L_1159D0;
   r0 = r4;
   goto L_1159D2;
 L_1159D0:
@@ -975,7 +975,7 @@ L_1159D2:
   r1 |= r0;
   r6 = (uint32_t)rc_rds16((r3 + r6));
   (void)rc_sub_f(&cpsr, r6, 0u, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_1159E2;
+  if ((int32_t)(r6) <= (int32_t)(0u)) goto L_1159E2;
   r0 = r6;
   goto L_1159E4;
 L_1159E2:
@@ -1077,7 +1077,7 @@ L_115AA4:
   r1 = rc_rd32_a(r13 + 48u);
   r0 = rc_rd16(r0 + 14u);
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_115AB0;
+  if ((int32_t)(r0) <= (int32_t)(r1)) goto L_115AB0;
   goto L_1158C0;
 L_115AB0:
   r13 += 108u;
@@ -1101,7 +1101,7 @@ void fn_115ABC(ArmCtx *ctx) {
   r5 = r5 + 192u;
   r0 = rc_rd32(r5 + 8u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_115BD8;
+  if ((r0) != (0u)) goto L_115BD8;
   r2 = 1u;
   r3 = r13 + 1020u;
   rc_wr32_a(r13 + 0u, r2);
@@ -1243,7 +1243,7 @@ L_115BEA:
   r0 = rc_rd32(r3 + 100u);
   r0 = rc_rd32(r0 + 48u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_115C18;
+  if ((r0) != (0u)) goto L_115C18;
   r0 = rc_rd32_a(r13 + 36u);
   if (r0 == 0u) goto L_115C08;
   r1 = rc_rd32(r3 + 104u);
@@ -1251,7 +1251,7 @@ L_115BEA:
   r2 = 0u;
   r14 = (base + 0x115C04u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_115494(ctx); if (!rc_finish_call(ctx, base + 0x115C04u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r12=ctx->r[12]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_115B2C;
+  if ((r0) == (0u)) goto L_115B2C;
 L_115C08:
   r3 = r13 + 1020u;
   r2 = 0u;
@@ -1436,7 +1436,7 @@ L_115D78:
   r4 = rc_add_f(&cpsr, r4, 1u, 0u);
 L_115D7A:
   (void)rc_sub_f(&cpsr, r4, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_115D80;
+  if ((r4) == (0u)) goto L_115D80;
   goto L_115C34;
 L_115D80:
   r0 = 0u; cpsr = rc_set_nz(cpsr, r0);
@@ -1452,7 +1452,7 @@ void fn_115D90(ArmCtx *ctx) {
   r7 = rc_rd32_a(base + 0x115E78u);
   r0 = rc_rd8(r7 + 0u);
   (void)rc_sub_f(&cpsr, r0, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_115DAC;
+  if ((r0) != (1u)) goto L_115DAC;
   r0 = rc_rd16(r4 + 14u);
   r3 = 28u;
   r0 *= r3;
@@ -1569,7 +1569,7 @@ L_115E8C:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_115E8E:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_115E8C;
+  if ((r0) > (r1)) goto L_115E8C;
   r0 = rc_rd8(r4 + 12u);
   r5 = 0u;
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
@@ -1587,7 +1587,7 @@ L_115EAC:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_115EAE:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_115EAC;
+  if ((r0) > (r1)) goto L_115EAC;
   r0 = rc_rd8(r4 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_115EC2;
@@ -2230,7 +2230,7 @@ L_116BBC:
   rc_wr8(r4 + 0u, (uint8_t)r3);
   r3 = rc_rd32_a(base + 0x116C28u);
   (void)rc_sub_f(&cpsr, r2, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_116BD0;
+  if ((r2) == (0u)) goto L_116BD0;
   r7 = rc_rd32(r3 + 0u);
   r7 = rc_rd32(r7 + 0u);
   { uint32_t _c = (r7 >> 6) & 1u; r7 = r7 << 26; cpsr = rc_set_nzc(cpsr, r7, _c); }
@@ -2238,7 +2238,7 @@ L_116BBC:
   rc_wr8(r4 + 0u, (uint8_t)r6);
 L_116BD0:
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_116BDE;
+  if ((r1) == (0u)) goto L_116BDE;
   r7 = rc_rd32(r3 + 0u);
   r7 = rc_rd32(r7 + 0u);
   { uint32_t _c = (r7 >> 7) & 1u; r7 = r7 << 25; cpsr = rc_set_nzc(cpsr, r7, _c); }
@@ -2256,7 +2256,7 @@ L_116BDE:
   rc_wr8(r5 + 0u, (uint8_t)r6);
 L_116BF0:
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_116BFE;
+  if ((r1) == (0u)) goto L_116BFE;
   r1 = rc_rd32(r3 + 0u);
   r1 = rc_rd32(r1 + 0u);
   { uint32_t _c = (r1 >> 4) & 1u; r1 = r1 << 28; cpsr = rc_set_nzc(cpsr, r1, _c); }
@@ -2266,7 +2266,7 @@ L_116BFE:
   if (r0 != 0u) goto L_116C18;
   r14 = (base + 0x116C06u) | 1u; cpsr = (cpsr & ~CPSR_T) | 0u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_0EA488(ctx); if (!rc_finish_call(ctx, base + 0x116C06u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_116C18;
+  if ((r0) != (0u)) goto L_116C18;
   r0 = rc_rd32_a(base + 0x116C20u);
   r0 = rc_rd32(r0 + 4u);
   r0 = rc_rd32(r0 + 84u);
@@ -2415,7 +2415,7 @@ L_116D36:
   r6 = rc_rd32(r6 + 0u);
   r4 = r6 + r4;
   (void)rc_sub_f(&cpsr, r5, 0u, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_116D4C;
+  if ((int32_t)(r5) < (int32_t)(0u)) goto L_116D4C;
   rc_wr32(r0 + 40u, r3);
   rc_wr32(r4 + 0u, r3);
   rc_wr32(r2 + 48u, r3);
@@ -2482,7 +2482,7 @@ L_116DB6:
   r1 = r1 << 2;
   r0 = r0 + r1;
   (void)rc_sub_f(&cpsr, r0, r5, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_116DA2;
+  if ((r0) > (r5)) goto L_116DA2;
   r5 = rc_rd32(r4 + 32u);
   goto L_116DDA;
 L_116DC6:
@@ -2756,10 +2756,10 @@ L_116FF4:
   r7 = rc_rd32_a(base + 0x1170ACu);
   r0 = rc_rd32(r0 + 0u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_117046;
+  if ((r0) == (0u)) goto L_117046;
   r0 = rc_rd8(r6 + 0u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_117046;
+  if ((r0) == (0u)) goto L_117046;
   r5 = rc_rd32(r4 + 48u);
   goto L_117038;
 L_117008:
@@ -2790,7 +2790,7 @@ L_117038:
   r1 = r1 << 2;
   r0 = r0 + r1;
   (void)rc_sub_f(&cpsr, r0, r5, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_117008;
+  if ((r0) > (r5)) goto L_117008;
   goto L_117064;
 L_117046:
   r5 = rc_rd32(r4 + 48u);
@@ -2815,7 +2815,7 @@ L_117064:
   if (r0 >= r1) goto L_11708E;
   r0 = rc_rd8(r6 + 0u);
   (void)rc_sub_f(&cpsr, r0, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11708E;
+  if ((r0) != (1u)) goto L_11708E;
   r5 = rc_rd32(r4 + 16u);
   goto L_117082;
 L_117078:
@@ -2898,7 +2898,7 @@ void fn_1170E0(ArmCtx *ctx) {
   r1 = rc_rd32(r0 + 0u);
   r1 = r1 << 22;
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_11715C;
+  if ((int32_t)(r1) < (int32_t)(0u)) goto L_11715C;
   r1 = 0u;
   rc_wr32(r4 + 36u, r1);
   r1 = rc_rd32(r6 + 84u);
@@ -2973,7 +2973,7 @@ L_117196:
   r1 = 0u;
   r1 = (uint32_t)rc_rds16((r7 + r1));
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1171AC;
+  if ((r1) == (0u)) goto L_1171AC;
   r2 = 15u;
   r2 = r2 << 6;
   r0 = rc_add_f(&cpsr, r0, r2, 0u);
@@ -2988,7 +2988,7 @@ L_1171B0:
   r0 = rc_rd32(r5 + 0u);
   r3 = rc_rd32(r0 + 24u);
   (void)rc_sub_f(&cpsr, r3, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1171C0;
+  if ((r3) == (0u)) goto L_1171C0;
   r1 = r0;
   r2 = rc_rd32_a(r13 + 24u);
   r0 = r6;
@@ -3025,7 +3025,7 @@ L_1171DC:
 L_1171F4:
   r0 = rc_rd16(r7 + 0u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_117210;
+  if ((r0) == (0u)) goto L_117210;
   r0 = rc_rd32_a(base + 0x117268u);
   r1 = rc_rd32_a(r13 + 0u);
   r2 = rc_rd32(r0 + 0u);
@@ -3120,7 +3120,7 @@ L_11728E:
   r6 = (uint32_t)rc_rds16((r1 + r6));
   r7 = (uint32_t)rc_rds16((r2 + r7));
   (void)rc_sub_f(&cpsr, r6, r7, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1172B6;
+  if ((r6) != (r7)) goto L_1172B6;
   rc_wr16(r2 + 0u, (uint16_t)r3);
   goto L_1172BE;
 L_1172B6:
@@ -3205,13 +3205,13 @@ void fn_1172E0(ArmCtx *ctx) {
   r2 = rc_rd32_a(r13 + 24u);
   r2 = r2 + r0;
   (void)rc_sub_f(&cpsr, r2, r5, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_117452;
+  if ((int32_t)(r2) <= (int32_t)(r5)) goto L_117452;
 L_117354:
   r2 = rc_rd32_a(r13 + 24u);
   r0 = r2 + r0;
   if ((int32_t)r0 <= (int32_t)r6) goto L_117360;
   (void)rc_sub_f(&cpsr, r1, r6, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_117452;
+  if ((int32_t)(r1) >= (int32_t)(r6)) goto L_117452;
 L_117360:
   r6 = rc_rd32_a(r13 + 16u);
   r5 = rc_rd32_a(r13 + 24u);
@@ -3225,13 +3225,13 @@ L_117360:
   if ((int32_t)r1 >= (int32_t)r0) goto L_11737E;
   r1 = r6 - r5;
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_117452;
+  if ((int32_t)(r1) > (int32_t)(r0)) goto L_117452;
 L_11737E:
   r1 = r6 + r5;
   if ((int32_t)r1 >= (int32_t)r0) goto L_11738A;
   r1 = 0u - r1;
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_117452;
+  if ((int32_t)(r1) > (int32_t)(r0)) goto L_117452;
 L_11738A:
   r6 = rc_rd32_a(r13 + 20u);
   r1 = rc_rd32_a(r13 + 4u);
@@ -3247,10 +3247,10 @@ L_11738A:
 L_1173A6:
   r1 = r6 + r5;
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_1173B2;
+  if ((int32_t)(r1) >= (int32_t)(r0)) goto L_1173B2;
   r1 = 0u - r1;
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_1174A4;
+  if ((int32_t)(r1) > (int32_t)(r0)) goto L_1174A4;
 L_1173B2:
   r6 = rc_rd32_a(base + 0x1174B0u);
   r1 = rc_rd32(r6 + 0u);
@@ -3280,7 +3280,7 @@ L_1173E6:
   r0 = rc_rd16(r7 + 24u);
   r1 = rc_rd16(r7 + 26u);
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_117426;
+  if ((r0) == (r1)) goto L_117426;
   r0 = rc_rd32(r6 + 0u);
   r0 = rc_rd32(r0 + 0u);
   { uint32_t _c = (r0 >> 9) & 1u; r0 = r0 << 23; cpsr = rc_set_nzc(cpsr, r0, _c); }
@@ -3412,7 +3412,7 @@ void fn_1174C0(ArmCtx *ctx) {
   r0 = r4;
   r14 = (base + 0x1174F2u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_117640(ctx); if (!rc_finish_call(ctx, base + 0x1174F2u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1174FC;
+  if ((r0) == (0u)) goto L_1174FC;
   r0 = r4;
   r14 = (base + 0x1174FCu) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_116E3C(ctx); if (!rc_finish_call(ctx, base + 0x1174FCu, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r4=ctx->r[4]; r5=ctx->r[5]; r6=ctx->r[6]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
 L_1174FC:
@@ -3431,7 +3431,7 @@ L_11750C:
   r1 = r1 << 2;
   r0 = r0 + r1;
   (void)rc_sub_f(&cpsr, r0, r5, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_117500;
+  if ((r0) > (r5)) goto L_117500;
   r5 = rc_rd32(r4 + 32u);
   goto L_117528;
 L_11751C:
@@ -3512,7 +3512,7 @@ L_1175A6:
 L_1175B0:
   r0 = rc_rd32(r6 + 20u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11756E;
+  if ((r0) != (0u)) goto L_11756E;
   r0 = 160u; cpsr = rc_set_nz(cpsr, r0);
   r1 = rc_rd32((r0 + r6));
   rc_wr32((r0 + r4), r1);
@@ -3560,7 +3560,7 @@ L_1175FE:
 L_11760E:
   r0 = rc_rd32_a(r13 + 12u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1175BE;
+  if ((r0) != (0u)) goto L_1175BE;
   r0 = rc_rd32(r4 + 32u);
   goto L_117624;
 L_117618:
@@ -3592,7 +3592,7 @@ void fn_117640(ArmCtx *ctx) {
   r0 = 1u;
   r1 = rc_rd32((r1 + r2));
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_117652;
+  if ((r1) == (0u)) goto L_117652;
   r1 = rc_rd32(r1 + 84u);
   { uint32_t _c = (r1 >> 18) & 1u; r1 = r1 << 14; cpsr = rc_set_nzc(cpsr, r1, _c); }
   if (rc_cond(cpsr, 4u)) goto L_11765A;
@@ -3657,7 +3657,7 @@ void fn_117710(ArmCtx *ctx) {
   r4 = r0;
   r2 = rc_rd32(r0 + 4u);
   (void)rc_sub_f(&cpsr, r2, r1, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_117728;
+  if ((r2) < (r1)) goto L_117728;
   r0 = r1;
   goto L_117720;
 L_11771E:
@@ -3671,7 +3671,7 @@ L_117728:
   r5 = r1 - r2;
   r1 = r2 + r5;
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 2u)) goto L_117742;
+  if ((r0) >= (r1)) goto L_117742;
   r2 = 2u;
   if (r0 < 16u) goto L_11773A;
   { uint32_t _c = (r0 >> 2) & 1u; r2 = r0 >> 3; cpsr = rc_set_nzc(cpsr, r2, _c); }
@@ -4069,7 +4069,7 @@ L_117A18:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_117A1A:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_117A18;
+  if ((r0) > (r1)) goto L_117A18;
   r0 = rc_rd8(r4 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_117A30;
@@ -4751,11 +4751,11 @@ L_1181CC:
   r2 = rc_rd32_a(r13 + 24u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 4u); uint32_t _a = (r0 + 4u); rc_wr32(_a, r2); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 620u); uint32_t _a = (r1 + 620u); r1 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + rc_arm_shift(cpsr, r6, 0u, 2u, 0, &_sc)); uint32_t _a = (r1 + rc_arm_shift(cpsr, r6, 0u, 2u, 0, &_sc)); r1 = rc_rd32(_a); }
+  { uint32_t _ea = (r1 + (r6 << 2u)); uint32_t _a = (r1 + (r6 << 2u)); r1 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 0u); uint32_t _a = (r0 + 0u); rc_wr32(_a, r1); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r10 + 0u); uint32_t _a = (r10 + 0u); r1 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 620u); uint32_t _a = (r1 + 620u); r1 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + rc_arm_shift(cpsr, r6, 0u, 2u, 0, &_sc)); uint32_t _a = (r1 + rc_arm_shift(cpsr, r6, 0u, 2u, 0, &_sc)); rc_wr32(_a, r0); }
+  { uint32_t _ea = (r1 + (r6 << 2u)); uint32_t _a = (r1 + (r6 << 2u)); rc_wr32(_a, r0); }
 L_11825C:
   r0 = rc_rd32_a(r13 + 8u);
   { uint32_t _o2 = 0x1u; uint32_t _res = rc_sub_f(&cpsr, r9, _o2, 0u); r9 = _res; }
@@ -4888,9 +4888,7 @@ L_118400:
   { uint32_t _o2 = r10; uint32_t _res = _o2; r0 = _res; }
   r14 = (base + 0x118414u) | 0u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_0CFCAE(ctx); if (!rc_finish_call(ctx, base + 0x118414u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r12=ctx->r[12]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_118798;
-  }
+  if ((r0) != (0x0u)) goto L_118798;
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r5 + 0u); uint32_t _a = (r5 + 0u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x0u; uint32_t _res = _o2; r11 = _res; }
   { uint32_t _o2 = r11; uint32_t _res = _o2; r4 = _res; }
@@ -5184,11 +5182,11 @@ L_118740:
   r3 = rc_rd32_a(r13 + 16u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 4u); uint32_t _a = (r0 + 4u); rc_wr32(_a, r3); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + 620u); uint32_t _a = (r2 + 620u); r2 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); uint32_t _a = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); r2 = rc_rd32(_a); }
+  { uint32_t _ea = (r2 + (r1 << 2u)); uint32_t _a = (r2 + (r1 << 2u)); r2 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 0u); uint32_t _a = (r0 + 0u); rc_wr32(_a, r2); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r12 + 0u); uint32_t _a = (r12 + 0u); r2 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + 620u); uint32_t _a = (r2 + 620u); r2 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); uint32_t _a = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); rc_wr32(_a, r0); }
+  { uint32_t _ea = (r2 + (r1 << 2u)); uint32_t _a = (r2 + (r1 << 2u)); rc_wr32(_a, r0); }
 L_118788:
   r0 = rc_rd32_a(r13 + 4u);
   { uint32_t _o2 = 0x1u; uint32_t _res = rc_sub_f(&cpsr, r9, _o2, 0u); r9 = _res; }
@@ -5358,9 +5356,7 @@ L_118954:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 32u); uint32_t _a = (r4 + 32u); rc_wr32(_a, r0); }
 L_118994:
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_1189B0;
-  }
+  if ((r0) == (0x0u)) goto L_1189B0;
   { uint32_t _ea = (r4 + 36u); uint32_t _a = (r4 + 36u); r1 = rc_rd16(_a); }
   { uint32_t _a = r13; uint32_t _wb = (r13 + 16u); r4 = rc_rd32_a(_a + 0u); r5 = rc_rd32_a(_a + 4u); r6 = rc_rd32_a(_a + 8u); r14 = rc_rd32_a(_a + 12u); r13 = _wb; }
   { uint32_t _o2 = 0x2u; uint32_t _res = _o2; r3 = _res; }
@@ -5415,9 +5411,7 @@ L_118A38:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 0u); uint32_t _a = (r4 + 0u); rc_wr32(_a, r5); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r5 + 16u); uint32_t _a = (r5 + 16u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x2u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_118A5C;
-  }
+  if ((r0 & 0x2u) != 0u) goto L_118A5C;
   { uint32_t _o2 = 0x1u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
   if (rc_cond(cpsr, 0u)) {
     { uint32_t _o2 = 0x1u; uint32_t _res = _o2; r0 = _res; }
@@ -5471,14 +5465,10 @@ L_118A80:
   }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r5 + 16u); uint32_t _a = (r5 + 16u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x2u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_118AE0;
-  }
+  if ((r0 & 0x2u) != 0u) goto L_118AE0;
   { uint32_t _o2 = 0x1u; uint32_t _res = r0 & _o2; r0 = _res; }
   { uint32_t _o2 = 0x2u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_118AF0;
-  }
+  if ((r0) != (0x2u)) goto L_118AF0;
 L_118AE0:
   { uint32_t _o2 = 0x0u; uint32_t _res = ~_o2; r0 = _res; }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 8u); uint32_t _a = (r4 + 8u); rc_wr32(_a, r0); }
@@ -5499,9 +5489,7 @@ L_118AFC:
   { uint32_t _o2 = 0x70000u; uint32_t _sc = 0u; (void)_sc; uint32_t _res = r0 & _o2; r0 = _res; }
   { uint32_t _o2 = (r0 >> 16u); uint32_t _res = _o2; r0 = _res; }
   { uint32_t _o2 = 0x5u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_118B3C;
-  }
+  if ((r0) != (0x5u)) goto L_118B3C;
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r1, _o2, 0u); }
   if (rc_cond(cpsr, 1u)) {
     { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 52u); uint32_t _a = (r1 + 52u); r1 = rc_rd32(_a); }
@@ -5700,9 +5688,7 @@ L_118D50:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 0u); uint32_t _a = (r0 + 0u); r0 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 120u); uint32_t _a = (r0 + 120u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_118DA4;
-  }
+  if ((r0) == (0x0u)) goto L_118DA4;
   r0 = rc_rd32_a(r13 + 120u);
   r1 = rc_rd32_a(r13 + 124u);
   r2 = rc_rd32_a(r13 + 120u);
@@ -5712,9 +5698,7 @@ L_118D50:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + 0u); uint32_t _a = (r2 + 0u); rc_wr32(_a, r0); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 0u); uint32_t _a = (r1 + 0u); r0 = rc_rd8(_a); }
   { uint32_t _o2 = 0xFFu; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_11A878;
-  }
+  if ((r0) == (0xFFu)) goto L_11A878;
   r1 = rc_rd32_a(r13 + 104u);
   { uint32_t _o2 = 0x1E0u; uint32_t _sc = 0u; (void)_sc; uint32_t _res = r1 & ~_o2; r1 = _res; }
   { uint32_t _o2 = (r0 << 5u); uint32_t _res = r1 | _o2; r0 = _res; }
@@ -5722,9 +5706,7 @@ L_118D50:
 L_118DA4:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r5 + 0u); uint32_t _a = (r5 + 0u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x1u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_11A878;
-  }
+  if ((r0 & 0x1u) != 0u) goto L_11A878;
   r0 = rc_rd32_a(r13 + 200u);
   { uint32_t _ea = (r5 + 4u); uint32_t _a = (r5 + 4u); r3 = rc_rd16(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 160u); uint32_t _a = (r0 + 160u); r2 = rc_rd32(_a); }
@@ -5780,15 +5762,11 @@ L_118E40:
   }
   if ((r0 & 0x3Fu) != 0u) goto L_11A878;
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r4, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_119A44;
-  }
+  if ((r4) == (0x0u)) goto L_119A44;
   r0 = rc_rd32_a(r13 + 148u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 16u); uint32_t _a = (r0 + 16u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x8u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_1192F0;
-  }
+  if ((r0 & 0x8u) == 0u) goto L_1192F0;
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r9 + 4u); uint32_t _a = (r9 + 4u); r6 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r8 + 4u); uint32_t _a = (r8 + 4u); r0 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r9 + 8u); uint32_t _a = (r9 + 8u); r3 = rc_rd32(_a); }
@@ -6106,15 +6084,11 @@ L_118E40:
   if (r0 != 0x0u) goto L_119BE8;
   r0 = rc_rd32_a(r13 + 52u);
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_119BD8;
-  }
+  if ((r0) != (0x0u)) goto L_119BD8;
   goto L_119BD0;
 L_1192F0:
   { uint32_t _o2 = 0x10u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_1196A8;
-  }
+  if ((r0 & 0x10u) == 0u) goto L_1196A8;
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r10 + 4u); uint32_t _a = (r10 + 4u); r14 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r8 + 4u); uint32_t _a = (r8 + 4u); r0 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r10 + 8u); uint32_t _a = (r10 + 8u); r3 = rc_rd32(_a); }
@@ -6361,9 +6335,7 @@ L_119698:
   { uint32_t _o2 = 0x1u; uint32_t _res = _o2; r0 = _res; }
 L_11969C:
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_119BEC;
-  }
+  if ((r0) == (0x0u)) goto L_119BEC;
   goto L_119BD8;
 L_1196A8:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r9 + 4u); uint32_t _a = (r9 + 4u); r14 = rc_rd32(_a); }
@@ -6700,20 +6672,14 @@ L_119B4C:
   }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 16u); uint32_t _a = (r1 + 16u); r1 = rc_rd32(_a); }
   { uint32_t _o2 = 0x8u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r1 & _o2, _sc); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_119BC0;
-  }
+  if ((r1 & 0x8u) == 0u) goto L_119BC0;
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_119BE8;
-  }
+  if ((r0) != (0x0u)) goto L_119BE8;
   goto L_119BD8;
 L_119BC0:
   if ((r1 & 0x10u) == 0u) goto L_119BE0;
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_119BD8;
-  }
+  if ((r0) == (0x0u)) goto L_119BD8;
 L_119BD0:
   { uint32_t _o2 = 0x0u; uint32_t _res = _o2; r0 = _res; }
   goto L_119BEC;
@@ -6722,9 +6688,7 @@ L_119BD8:
   goto L_119BEC;
 L_119BE0:
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_119BD0;
-  }
+  if ((r0) == (0x0u)) goto L_119BD0;
 L_119BE8:
   { uint32_t _o2 = 0x1u; uint32_t _res = _o2; r0 = _res; }
 L_119BEC:
@@ -6887,9 +6851,7 @@ L_119D78:
 L_119DA0:
   { uint32_t _ea = (r10 + 16u); uint32_t _a = (r10 + 16u); r0 = rc_rd16(_a); }
   { uint32_t _o2 = 0x80u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_119E74;
-  }
+  if ((r0) != (0x80u)) goto L_119E74;
   r0 = rc_rd32_a((base + 0x119DB4u) - 624u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 0u); uint32_t _a = (r0 + 0u); r11 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r10 + 12u); uint32_t _a = (r10 + 12u); r0 = rc_rd32(_a); }
@@ -6948,9 +6910,7 @@ L_119DA0:
     goto L_119E48;
   }
   { uint32_t _o2 = 0x3u; (void)rc_sub_f(&cpsr, r1, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_119E4C;
-  }
+  if ((r1) != (0x3u)) goto L_119E4C;
   { uint32_t _ea = (r10 + 0u); uint32_t _a = (r10 + 0u); rc_wr16(_a, (uint16_t)r0); }
   { uint32_t _o2 = r6; uint32_t _res = ~_o2; r0 = _res; }
 L_119E48:
@@ -6970,9 +6930,7 @@ L_119E74:
   if (r4 == 0x0u) goto L_119F50;
   { uint32_t _ea = (r4 + 16u); uint32_t _a = (r4 + 16u); r0 = rc_rd16(_a); }
   { uint32_t _o2 = 0x80u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_119F50;
-  }
+  if ((r0) != (0x80u)) goto L_119F50;
   r0 = rc_rd32_a((base + 0x119E90u) - 844u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 0u); uint32_t _a = (r0 + 0u); r11 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 12u); uint32_t _a = (r4 + 12u); r0 = rc_rd32(_a); }
@@ -7031,9 +6989,7 @@ L_119E74:
     goto L_119F24;
   }
   { uint32_t _o2 = 0x3u; (void)rc_sub_f(&cpsr, r1, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_119F28;
-  }
+  if ((r1) != (0x3u)) goto L_119F28;
   { uint32_t _ea = (r4 + 0u); uint32_t _a = (r4 + 0u); rc_wr16(_a, (uint16_t)r0); }
   { uint32_t _o2 = r6; uint32_t _res = ~_o2; r0 = _res; }
 L_119F24:
@@ -7091,7 +7047,7 @@ L_119F9C:
   r2 = rc_rd32_a((base + 0x119FB8u) - 1136u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + 0u); uint32_t _a = (r2 + 0u); r2 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + 220u); uint32_t _a = (r2 + 220u); r2 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + rc_arm_shift(cpsr, r1, 1u, 3u, 0, &_sc)); uint32_t _a = (r2 + rc_arm_shift(cpsr, r1, 1u, 3u, 0, &_sc)); r1 = rc_rd32(_a); }
+  { uint32_t _ea = (r2 + (r1 >> 3u)); uint32_t _a = (r2 + (r1 >> 3u)); r1 = rc_rd32(_a); }
   { uint32_t _o2 = r1; uint32_t _res = (r0 + _o2); r0 = _res; }
 L_119FC4:
   r1 = rc_rd32_a(r13 + 132u);
@@ -7256,9 +7212,7 @@ L_11A0BC:
     goto L_11A184;
   }
   { uint32_t _o2 = 0x24u; (void)rc_sub_f(&cpsr, r1, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_11A18C;
-  }
+  if ((r1) != (0x24u)) goto L_11A18C;
   { uint32_t _o2 = 0x7u; uint32_t _res = _o2; r0 = _res; }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r11 + 24u); uint32_t _a = (r11 + 24u); rc_wr32(_a, r0); }
   { uint32_t _o2 = 0x0u; uint32_t _res = _o2; r0 = _res; }
@@ -7355,14 +7309,14 @@ L_11A228:
   { uint32_t _o2 = (r1 << 2u); uint32_t _res = (r0 + _o2); r1 = _res; }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 0u); uint32_t _a = (r1 + 0u); rc_wr32(_a, r9); }
   r2 = rc_rd32_a(r13 + 80u);
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); uint32_t _a = (r1 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); rc_wr32(_a, r8); r1 = _ea; }
+  { uint32_t _ea = (r1 + (r2 << 2u)); uint32_t _a = (r1 + (r2 << 2u)); rc_wr32(_a, r8); r1 = _ea; }
   r2 = rc_rd32_a(r13 + 80u);
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); uint32_t _a = (r1 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); rc_wr32(_a, r10); r1 = _ea; }
+  { uint32_t _ea = (r1 + (r2 << 2u)); uint32_t _a = (r1 + (r2 << 2u)); rc_wr32(_a, r10); r1 = _ea; }
   if (rc_cond(cpsr, 1u)) {
     r2 = rc_rd32_a(r13 + 80u);
   }
   if (rc_cond(cpsr, 1u)) {
-    { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); uint32_t _a = (r1 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); rc_wr32(_a, r4); }
+    { uint32_t _ea = (r1 + (r2 << 2u)); uint32_t _a = (r1 + (r2 << 2u)); rc_wr32(_a, r4); }
   }
   r1 = rc_rd32_a(r13 + 104u);
   r14 = rc_rd32_a(r13 + 144u);
@@ -7397,7 +7351,7 @@ L_11A228:
   r14 = rc_rd32_a(r13 + 80u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 0u); uint32_t _a = (r1 + 0u); r1 = rc_rd32(_a); }
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r2, _o2, 0u); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r3 + rc_arm_shift(cpsr, r14, 0u, 2u, 0, &_sc)); uint32_t _a = (r3 + rc_arm_shift(cpsr, r14, 0u, 2u, 0, &_sc)); rc_wr32(_a, r1); r3 = _ea; }
+  { uint32_t _ea = (r3 + (r14 << 2u)); uint32_t _a = (r3 + (r14 << 2u)); rc_wr32(_a, r1); r3 = _ea; }
   r1 = rc_rd32_a(r13 + 80u);
   { uint32_t _o2 = (r1 << 2u); uint32_t _res = (r3 + _o2); r1 = _res; }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r12 + 0u); uint32_t _a = (r12 + 0u); r3 = rc_rd32(_a); }
@@ -7444,13 +7398,11 @@ L_11A330:
   }
   r3 = rc_rd32_a(r13 + 80u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 0u); uint32_t _a = (r1 + 0u); r1 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + rc_arm_shift(cpsr, r3, 0u, 2u, 0, &_sc)); uint32_t _a = (r2 + rc_arm_shift(cpsr, r3, 0u, 2u, 0, &_sc)); rc_wr32(_a, r1); }
+  { uint32_t _ea = (r2 + (r3 << 2u)); uint32_t _a = (r2 + (r3 << 2u)); rc_wr32(_a, r1); }
   goto L_11A408;
 L_11A3A8:
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r14, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_11A3D8;
-  }
+  if ((r14) == (0x0u)) goto L_11A3D8;
   { uint32_t _a = r6; uint32_t _wb = (r6 + 24u); r1 = rc_rd32(_a + 0u); r2 = rc_rd32(_a + 4u); r3 = rc_rd32(_a + 8u); r9 = rc_rd32(_a + 12u); r10 = rc_rd32(_a + 16u); r12 = rc_rd32(_a + 20u); r6 = _wb; }
   { uint32_t _o2 = 0x30u; uint32_t _res = (r13 + _o2); r8 = _res; }
   { uint32_t _a = r8; uint32_t _wb = (r8 + 24u); rc_wr32(_a + 0u, r1); rc_wr32(_a + 4u, r2); rc_wr32(_a + 8u, r3); rc_wr32(_a + 12u, r9); rc_wr32(_a + 16u, r10); rc_wr32(_a + 20u, r12); r8 = _wb; }
@@ -7458,8 +7410,8 @@ L_11A3A8:
   { uint32_t _o2 = 0x18u; uint32_t _res = (r6 - _o2); r6 = _res; }
   { uint32_t _a = r8; uint32_t _wb = (r8 + 12u); rc_wr32(_a + 0u, r1); rc_wr32(_a + 4u, r2); rc_wr32(_a + 8u, r3); }
   r2 = rc_rd32_a(r13 + 64u);
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r14 + rc_arm_shift(cpsr, r11, 0u, 2u, 0, &_sc)); uint32_t _a = (r14 + rc_arm_shift(cpsr, r11, 0u, 2u, 0, &_sc)); r1 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); uint32_t _a = (r0 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); rc_wr32(_a, r1); }
+  { uint32_t _ea = (r14 + (r11 << 2u)); uint32_t _a = (r14 + (r11 << 2u)); r1 = rc_rd32(_a); }
+  { uint32_t _ea = (r0 + (r2 << 2u)); uint32_t _a = (r0 + (r2 << 2u)); rc_wr32(_a, r1); }
   goto L_11A408;
 L_11A3D8:
   r1 = rc_rd32_a(r13 + 240u);
@@ -7543,7 +7495,7 @@ L_11A4AC:
   r1 = rc_rd32_a(r13 + 80u);
   { uint32_t _o2 = (r1 << 2u); uint32_t _res = (r9 + _o2); r10 = _res; }
   r1 = rc_rd32_a(r13 + 64u);
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); uint32_t _a = (r0 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); rc_wr32(_a, r7); }
+  { uint32_t _ea = (r0 + (r1 << 2u)); uint32_t _a = (r0 + (r1 << 2u)); rc_wr32(_a, r7); }
   r1 = rc_rd32_a(r13 + 68u);
   { uint32_t _ea = (r14 + 0u); uint32_t _a = (r14 + 0u); r9 = rc_rd16(_a); }
   { uint32_t _o2 = (r1 << 2u); uint32_t _res = (r0 + _o2); r12 = _res; }
@@ -7604,7 +7556,7 @@ L_11A588:
     { uint32_t _o2 = 0xCu; uint32_t _res = (r14 + _o2); r3 = _res; }
   }
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r3, _o2, 0u); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); uint32_t _a = (r0 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); rc_wr32(_a, r7); }
+  { uint32_t _ea = (r0 + (r1 << 2u)); uint32_t _a = (r0 + (r1 << 2u)); rc_wr32(_a, r7); }
   r1 = rc_rd32_a(r13 + 72u);
   { uint32_t _ea = (r14 + 8u); uint32_t _a = (r14 + 8u); r8 = rc_rd16(_a); }
   { uint32_t _o2 = (r1 << 2u); uint32_t _res = (r0 + _o2); r12 = _res; }
@@ -7654,7 +7606,7 @@ L_11A660:
     { uint32_t _o2 = 0xCu; uint32_t _res = (r14 + _o2); r3 = _res; }
   }
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r3, _o2, 0u); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); uint32_t _a = (r0 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); rc_wr32(_a, r7); }
+  { uint32_t _ea = (r0 + (r1 << 2u)); uint32_t _a = (r0 + (r1 << 2u)); rc_wr32(_a, r7); }
   r1 = rc_rd32_a(r13 + 72u);
   { uint32_t _ea = (r14 + 0u); uint32_t _a = (r14 + 0u); r8 = rc_rd16(_a); }
   { uint32_t _o2 = (r1 << 2u); uint32_t _res = (r0 + _o2); r12 = _res; }
@@ -7796,12 +7748,12 @@ L_11A830:
   r2 = rc_rd32_a(r13 + 96u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 0u); uint32_t _a = (r1 + 0u); r3 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r3 + 620u); uint32_t _a = (r3 + 620u); r3 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r3 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); uint32_t _a = (r3 + rc_arm_shift(cpsr, r2, 0u, 2u, 0, &_sc)); r2 = rc_rd32(_a); }
+  { uint32_t _ea = (r3 + (r2 << 2u)); uint32_t _a = (r3 + (r2 << 2u)); r2 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 0u); uint32_t _a = (r0 + 0u); rc_wr32(_a, r2); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 0u); uint32_t _a = (r1 + 0u); r1 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 620u); uint32_t _a = (r1 + 620u); r2 = rc_rd32(_a); }
   r1 = rc_rd32_a(r13 + 96u);
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); uint32_t _a = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); rc_wr32(_a, r0); }
+  { uint32_t _ea = (r2 + (r1 << 2u)); uint32_t _a = (r2 + (r1 << 2u)); rc_wr32(_a, r0); }
 L_11A878:
   r0 = rc_rd32_a(r13 + 108u);
   { uint32_t _o2 = r0; uint32_t _res = (r5 + _o2); r5 = _res; }
@@ -9015,7 +8967,7 @@ void fn_11B71C(ArmCtx *ctx) {
   rc_wr32_a(r13 + 36u, r1);
   r1 = rc_rd32(r1 + 36u);
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11B756;
+  if ((r1) != (0u)) goto L_11B756;
   r1 = rc_rd32(r0 + 84u);
   r6 = rc_rd32_a(r13 + 40u);
   r6 = rc_add_f(&cpsr, r6, 28u, 0u);
@@ -9190,7 +9142,7 @@ L_11B884:
 L_11B89E:
   r3 = 0u - r3;
   (void)rc_sub_f(&cpsr, r3, r2, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_11B8AA;
+  if ((int32_t)(r3) <= (int32_t)(r2)) goto L_11B8AA;
   r3 = r0;
   r0 = 8u;
   r0 |= r3; cpsr = rc_set_nz(cpsr, r0);
@@ -9214,7 +9166,7 @@ L_11B8C0:
   r6 = rc_rd32(r3 + 48u);
   r6 = r6 << 6;
   (void)rc_sub_f(&cpsr, r2, r6, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_11B8D2;
+  if ((int32_t)(r2) >= (int32_t)(r6)) goto L_11B8D2;
   r2 = 1u; cpsr = rc_set_nz(cpsr, r2);
   goto L_11B8DC;
 L_11B8D2:
@@ -9297,7 +9249,7 @@ L_11B958:
   r6 = rc_rd32(r3 + 48u);
   r6 = r6 << 6;
   (void)rc_sub_f(&cpsr, r2, r6, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_11B96C;
+  if ((int32_t)(r2) >= (int32_t)(r6)) goto L_11B96C;
   r2 = 1u; cpsr = rc_set_nz(cpsr, r2);
   goto L_11B976;
 L_11B96C:
@@ -9701,7 +9653,7 @@ void fn_11BC78(ArmCtx *ctx) {
   rc_wr32_a(r13 + 36u, r0);
   r0 = rc_rd32(r0 + 40u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11BCBA;
+  if ((r0) != (0u)) goto L_11BCBA;
   r0 = rc_rd16(r4 + 16u);
   { uint32_t _c = (r0 >> 4) & 1u; r0 = r0 << 28; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 5u)) goto L_11BCA4;
@@ -9730,7 +9682,7 @@ L_11BCBA:
   r1 = r1 << 13;
   r0 &= r2;
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11BDB8;
+  if ((r0) != (r1)) goto L_11BDB8;
   r0 = rc_rd32_a(r13 + 44u);
   r0 = rc_rd32(r0 + 84u);
   { uint32_t _c = (r0 >> 17) & 1u; r0 = r0 << 15; cpsr = rc_set_nzc(cpsr, r0, _c); }
@@ -9812,7 +9764,7 @@ L_11BCBA:
   r14 = (base + 0x11BD6Cu) | 1u; cpsr = (cpsr & ~CPSR_T) | 0u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_09E6B8(ctx); if (!rc_finish_call(ctx, base + 0x11BD6Cu, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r12=ctx->r[12]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   r0 = rc_rd16(r4 + 14u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11BDFC;
+  if ((r0) == (0u)) goto L_11BDFC;
   r1 = rc_rd32_a(r13 + 44u);
   r1 = rc_rd32(r1 + 84u);
   { uint32_t _c = (r1 >> 20) & 1u; r1 = r1 << 12; cpsr = rc_set_nzc(cpsr, r1, _c); }
@@ -10174,7 +10126,7 @@ L_11C04A:
   if (r2 != 0u) goto L_11C076;
   r1 = rc_rd32(r1 + 60u);
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11C076;
+  if ((r1) != (0u)) goto L_11C076;
   goto L_11C06E;
 L_11C068:
   r3 = 8u;
@@ -10234,7 +10186,7 @@ L_11C0CE:
   r7 = r2;
   r0 = rc_rd8(r0 + 0u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11C106;
+  if ((r0) != (0u)) goto L_11C106;
   r3 = rc_rd16(r4 + 14u);
   r0 = rc_rd32(r4 + 48u);
   r2 = 1u; cpsr = rc_set_nz(cpsr, r2);
@@ -10242,17 +10194,17 @@ L_11C0CE:
 L_11C0E4:
   r1 = rc_rd8(r0 + 3u);
   (void)rc_sub_f(&cpsr, r1, 255u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11C0EE;
+  if ((r1) == (255u)) goto L_11C0EE;
   r5 = 1u; cpsr = rc_set_nz(cpsr, r5);
   goto L_11C0FC;
 L_11C0EE:
   r1 = rc_rd8(r0 + 0u);
   r6 = rc_rd8(r0 + 1u);
   (void)rc_sub_f(&cpsr, r1, r6, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11C0FC;
+  if ((r1) != (r6)) goto L_11C0FC;
   r6 = rc_rd8(r0 + 2u);
   (void)rc_sub_f(&cpsr, r1, r6, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11C100;
+  if ((r1) == (r6)) goto L_11C100;
 L_11C0FC:
   r2 = 0u; cpsr = rc_set_nz(cpsr, r2);
   goto L_11C106;
@@ -10313,7 +10265,7 @@ L_11C162:
   r1 = rc_rd32(r1 + 0u);
   if (r1 < r2) goto L_11C1EE;
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11C1EE;
+  if ((r0) == (0u)) goto L_11C1EE;
   r5 = 0u; cpsr = rc_set_nz(cpsr, r5);
   goto L_11C1E6;
 L_11C176:
@@ -10375,7 +10327,7 @@ L_11C1E4:
 L_11C1E6:
   r0 = rc_rd16(r4 + 14u);
   (void)rc_sub_f(&cpsr, r0, r5, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_11C176;
+  if ((r0) > (r5)) goto L_11C176;
   goto L_11C200;
 L_11C1EE:
   r0 = rc_rd32_a(base + 0x11C250u);
@@ -10392,7 +10344,7 @@ L_11C200:
   if (r0 != 1u) goto L_11C224;
   r0 = rc_rd32_a(r13 + 16u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11C224;
+  if ((r0) == (0u)) goto L_11C224;
   r2 = rc_rd16(r4 + 14u);
   r0 = rc_rd32(r4 + 48u);
   r3 = 255u; cpsr = rc_set_nz(cpsr, r3);
@@ -10710,7 +10662,7 @@ L_11C478:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_11C47A:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_11C478;
+  if ((r0) > (r1)) goto L_11C478;
   r0 = rc_rd8(r4 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_11C490;
@@ -10779,7 +10731,7 @@ L_11C4F4:
   r0 = rc_rd32(r4 + 0u);
   r3 = rc_rd32(r0 + 24u);
   (void)rc_sub_f(&cpsr, r3, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11C504;
+  if ((r3) == (0u)) goto L_11C504;
   r1 = r0;
   r2 = r7;
   r0 = r6;
@@ -10949,7 +10901,7 @@ void fn_11C620(ArmCtx *ctx) {
   r0 = rc_rd32_a(base + 0x11C680u);
   r0 = rc_rd8(r0 + 0u);
   (void)rc_sub_f(&cpsr, r0, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11C65A;
+  if ((r0) != (1u)) goto L_11C65A;
   r1 = rc_rd16(r4 + 28u);
   r2 = rc_rd32_a(base + 0x11C684u);
   r0 = 28u;
@@ -10990,14 +10942,14 @@ void fn_11C68C(ArmCtx *ctx) {
   r1 = r1 - 192u;
   r1 = rc_rd8(r1 + 0u);
   (void)rc_sub_f(&cpsr, r1, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11C6D0;
+  if ((r1) != (1u)) goto L_11C6D0;
   r6 = rc_rd16(r0 + 28u);
   r5 = rc_rd32(r0 + 32u);
   goto L_11C6CC;
 L_11C6A8:
   r0 = rc_rd32(r5 + 24u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11C6CA;
+  if ((r0) == (0u)) goto L_11C6CA;
   r4 = 0u; cpsr = rc_set_nz(cpsr, r4);
   goto L_11C6C2;
 L_11C6B2:
@@ -11057,14 +11009,14 @@ void fn_11C704(ArmCtx *ctx) {
   r0 = rc_rd32(r0 + 0u);
   r0 = rc_rd32(r0 + 8u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11C7F4;
+  if ((r0) == (0u)) goto L_11C7F4;
   r7 = rc_rd16(r6 + 28u);
   r5 = rc_rd32(r6 + 32u);
   goto L_11C7EE;
 L_11C71C:
   r0 = rc_rd32(r5 + 24u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11C7EC;
+  if ((r0) == (0u)) goto L_11C7EC;
   r1 = rc_rd32_a(base + 0x11C96Cu);
   r3 = rc_rd16(r0 + 30u);
   r2 = rc_rd32(r1 + 0u);
@@ -11322,7 +11274,7 @@ L_11C944:
 L_11C94A:
   r0 = rc_rd32_a(r13 + 32u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11C952;
+  if ((r0) == (0u)) goto L_11C952;
   goto L_11C84E;
 L_11C952:
   r3 = r13 + 32u;
@@ -11504,7 +11456,7 @@ L_11CA78:
   r1 = 0u; cpsr = rc_set_nz(cpsr, r1);
 L_11CA9A:
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11CB96;
+  if ((r1) == (0u)) goto L_11CB96;
   goto L_11CAA2;
 L_11CAA0:
   r4 = r6;
@@ -11630,7 +11582,7 @@ L_11CBA0:
   r2 = rc_rd32(r2 + 52u);
   r2 = r2 << 6;
   (void)rc_sub_f(&cpsr, r1, r2, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_11CC06;
+  if ((int32_t)(r1) <= (int32_t)(r2)) goto L_11CC06;
   r1 = 2u; cpsr = rc_set_nz(cpsr, r1);
 L_11CBAA:
   r0 |= r1; cpsr = rc_set_nz(cpsr, r0);
@@ -11669,7 +11621,7 @@ L_11CBEC:
   r3 = rc_sub_f(&cpsr, 0u, r2, 0u);
 L_11CBEE:
   (void)rc_sub_f(&cpsr, r3, r1, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_11CB9A;
+  if ((int32_t)(r3) > (int32_t)(r1)) goto L_11CB9A;
 L_11CBF2:
   r2 = rc_rd32_a(base + 0x11CC54u);
   r2 = rc_rd32(r2 + 0u);
@@ -11678,7 +11630,7 @@ L_11CBF2:
   r3 = rc_rd32(r2 + 48u);
   r3 = r3 << 6;
   (void)rc_sub_f(&cpsr, r1, r3, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_11CBA0;
+  if ((int32_t)(r1) >= (int32_t)(r3)) goto L_11CBA0;
   r1 = 1u; cpsr = rc_set_nz(cpsr, r1);
   goto L_11CBAA;
 L_11CC06:
@@ -13288,7 +13240,7 @@ void fn_11D828(ArmCtx *ctx) {
   r0 = rc_rd32_a(base + 0x11D870u);
   r0 = rc_rd8(r0 + 0u);
   (void)rc_sub_f(&cpsr, r0, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11D850;
+  if ((r0) != (1u)) goto L_11D850;
   r0 = rc_rd16(r5 + 14u);
   r0 = r0 << 2;
   r14 = (base + 0x11D84Eu) | 1u; cpsr = (cpsr & ~CPSR_T) | 0u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_0936B4(ctx); if (!rc_finish_call(ctx, base + 0x11D84Eu, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
@@ -13452,11 +13404,11 @@ void fn_11D92C(ArmCtx *ctx) {
   r1 = rc_rd32_a(r13 + 112u);
   r0 = (uint32_t)((int32_t)r0 >> 16);
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11DA3A;
+  if ((r0) != (r1)) goto L_11DA3A;
 L_11D93C:
   r0 = rc_rd32_a(r13 + 108u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11D946;
+  if ((r0) != (0u)) goto L_11D946;
   r0 = rc_rd32(r5 + 0u);
   goto L_11E128;
 L_11D946:
@@ -13526,7 +13478,7 @@ L_11D9BC:
   r0 &= r3;
   r0 &= r1;
   (void)rc_sub_f(&cpsr, r4, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11D9CE;
+  if ((r4) == (0u)) goto L_11D9CE;
   r1 = rc_rd16(r4 + 16u);
   r0 &= r1; cpsr = rc_set_nz(cpsr, r0);
 L_11D9CE:
@@ -13536,7 +13488,7 @@ L_11D9CE:
   goto L_11E1D4;
 L_11D9D6:
   (void)rc_sub_f(&cpsr, r4, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11DAD8;
+  if ((r4) == (0u)) goto L_11DAD8;
   r0 = rc_rd32_a(r13 + 204u);
   r0 = rc_rd32(r0 + 16u);
   { uint32_t _c = (r0 >> 4) & 1u; r1 = r0 << 28; cpsr = rc_set_nzc(cpsr, r1, _c); }
@@ -13895,9 +13847,9 @@ L_11DCBA:
   goto L_11E2AE;
 L_11DCBC:
   (void)rc_sub_f(&cpsr, r4, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11DDBE;
+  if ((r4) != (0u)) goto L_11DDBE;
   (void)rc_sub_f(&cpsr, r6, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11DCBA;
+  if ((r6) == (0u)) goto L_11DCBA;
   goto L_11E2A4;
 L_11DCC6:
   { uint32_t _c = (r0 >> 5) & 1u; r0 = r0 << 27; cpsr = rc_set_nzc(cpsr, r0, _c); }
@@ -14195,7 +14147,7 @@ L_11DF3A:
   r4 = 1u; cpsr = rc_set_nz(cpsr, r4);
 L_11DF3C:
   (void)rc_sub_f(&cpsr, r4, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11E03E;
+  if ((r4) != (0u)) goto L_11E03E;
   r7 = 0u; cpsr = rc_set_nz(cpsr, r7);
   goto L_11E2AE;
 L_11DF44:
@@ -14602,13 +14554,13 @@ L_11E28E:
   { uint32_t _c = (r1 >> 4) & 1u; r2 = r1 << 28; cpsr = rc_set_nzc(cpsr, r2, _c); }
   if (rc_cond(cpsr, 5u)) goto L_11E29C;
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11E2AC;
+  if ((r0) != (0u)) goto L_11E2AC;
   goto L_11E2A4;
 L_11E29C:
   { uint32_t _c = (r1 >> 5) & 1u; r1 = r1 << 27; cpsr = rc_set_nzc(cpsr, r1, _c); }
   if (rc_cond(cpsr, 5u)) goto L_11E2A8;
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11E2AE;
+  if ((r0) != (0u)) goto L_11E2AE;
 L_11E2A4:
   r7 = 2u; cpsr = rc_set_nz(cpsr, r7);
   goto L_11E2AE;
@@ -14619,7 +14571,7 @@ L_11E2AC:
 L_11E2AE:
   r0 = rc_rd32(r5 + 0u);
   (void)rc_sub_f(&cpsr, r7, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11E2BC;
+  if ((r7) != (0u)) goto L_11E2BC;
 L_11E2B4:
   r1 = 32u;
   r0 |= r1; cpsr = rc_set_nz(cpsr, r0);
@@ -15105,7 +15057,7 @@ L_11E658:
   rc_wr32_a(r13 + 16u, r0);
   r0 = rc_rd32_a(r13 + 124u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11E66C;
+  if ((r0) == (0u)) goto L_11E66C;
   r0 = rc_rd32_a(r13 + 16u);
   { uint32_t _c = (r0 >> 6) & 1u; r0 = r0 << 26; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 4u)) goto L_11E75C;
@@ -15116,7 +15068,7 @@ L_11E66C:
   if (rc_cond(cpsr, 5u)) goto L_11E75E;
   r1 = rc_rd16(r4 + 4u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11E71A;
+  if ((r0) == (0u)) goto L_11E71A;
   r3 = rc_rd32(r6 + 32u);
   r2 = 0u;
   r7 = 9u;
@@ -15343,7 +15295,7 @@ L_11E760:
 L_11E83C:
   r0 = rc_rd32_a(r13 + 24u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11E92A;
+  if ((r0) == (0u)) goto L_11E92A;
   r0 = rc_rd32(r6 + 32u);
   r1 = rc_rd16(r4 + 4u);
   r3 = 2u;
@@ -15460,7 +15412,7 @@ L_11E888:
 L_11E92A:
   r0 = rc_rd32_a(r13 + 52u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11EA2E;
+  if ((r0) == (0u)) goto L_11EA2E;
   r2 = rc_rd32(r6 + 32u);
   r1 = 1u;
   r5 = rc_rd16(r4 + 4u);
@@ -15557,7 +15509,7 @@ L_11E92A:
   rc_wr32_a(r13 + 52u, r3);
   r0 = rc_rd32_a(r13 + 72u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11EA36;
+  if ((r0) == (0u)) goto L_11EA36;
   r0 = rc_rd32_a(r13 + 72u);
   r2 = r7 << 1;
   r3 = rc_rd32_a(r13 + 44u);
@@ -15769,7 +15721,7 @@ L_11EB3C:
 L_11EB8A:
   r0 = rc_rd32_a(r13 + 24u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11EC00;
+  if ((r0) == (0u)) goto L_11EC00;
   r0 = rc_rd32(r6 + 32u);
   r1 = rc_rd16(r4 + 4u);
   r3 = 2u;
@@ -15829,7 +15781,7 @@ L_11EB8A:
 L_11EC00:
   r0 = rc_rd32_a(r13 + 52u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11ECAC;
+  if ((r0) == (0u)) goto L_11ECAC;
   r2 = rc_rd32(r6 + 32u);
   r1 = 1u;
   r5 = rc_rd16(r4 + 4u);
@@ -15892,7 +15844,7 @@ L_11EC00:
   rc_wr32_a(r13 + 52u, r0);
   r0 = rc_rd32_a(r13 + 72u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11ECAC;
+  if ((r0) == (0u)) goto L_11ECAC;
   r2 = rc_rd32_a(r13 + 72u);
   r0 = r5 << 1;
   r0 = rc_rd16((r2 + r0));
@@ -16257,9 +16209,7 @@ L_11EF78:
   }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 12u); uint32_t _a = (r4 + 12u); r0 = rc_rd8(_a); }
   { uint32_t _o2 = 0x1u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_11EFA4;
-  }
+  if ((r0 & 0x1u) != 0u) goto L_11EFA4;
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 0u); uint32_t _a = (r4 + 0u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x4u; uint32_t _res = _o2; r1 = _res; }
   r14 = (base + 0x11EF9Cu) | 0u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_0BD6BC(ctx); if (!rc_finish_call(ctx, base + 0x11EF9Cu, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
@@ -16322,15 +16272,11 @@ L_11F030:
   r5 = rc_rd32_a((base + 0x11F038u) + 212u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r5 + 0u); uint32_t _a = (r5 + 0u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x1u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_11F06C;
-  }
+  if ((r0 & 0x1u) != 0u) goto L_11F06C;
   { uint32_t _o2 = 0x0u; uint32_t _res = (r5 + _o2); r0 = _res; }
   r14 = (base + 0x11F048u) | 0u; cpsr = (cpsr & ~CPSR_T) | 0u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_094868(ctx); if (!rc_finish_call(ctx, base + 0x11F048u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r4=ctx->r[4]; r5=ctx->r[5]; r6=ctx->r[6]; r12=ctx->r[12]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_11F06C;
-  }
+  if ((r0) == (0x0u)) goto L_11F06C;
   r1 = rc_rd32_a((base + 0x11F058u) + 184u);
   r0 = rc_rd32_a((base + 0x11F05Cu) + 184u);
   { uint32_t _o2 = 0x5u; uint32_t _res = _o2; r3 = _res; }
@@ -16390,9 +16336,7 @@ void fn_11F11C(ArmCtx *ctx) {
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 84u); uint32_t _a = (r0 + 84u); r0 = rc_rd32(_a); }
   { uint32_t _ea = (r4 + 20u); uint32_t _a = (r4 + 20u); r1 = rc_rd16(_a); }
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_11F25C;
-  }
+  if ((r0) != (0x0u)) goto L_11F25C;
   if ((r1 & 0x1u) == 0u) goto L_11F3CC;
   { uint32_t _o2 = 0x1Cu; uint32_t _res = (r4 + _o2); r1 = _res; }
   { uint32_t _o2 = 0x48u; uint32_t _res = (r13 + _o2); r0 = _res; }
@@ -17086,7 +17030,7 @@ void fn_11F842(ArmCtx *ctx) {
   r3 = rc_rd8(r0 + 17u);
   r2 = 1u;
   (void)rc_sub_f(&cpsr, r3, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11F84E;
+  if ((r3) != (1u)) goto L_11F84E;
   r0 = rc_add_f(&cpsr, r0, 24u, 0u);
   goto L_11F850;
 L_11F84E:
@@ -17132,7 +17076,7 @@ L_11F874:
   r0 = rc_rd32(r0 + 28u);
   r0 = r0 - 1u;
   (void)rc_sub_f(&cpsr, r0, r4, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11F8A8;
+  if ((r0) != (r4)) goto L_11F8A8;
   r4 = rc_rd32_a(r13 + 8u);
   goto L_11F8AC;
 L_11F89A:
@@ -17230,7 +17174,7 @@ void fn_11F92E(ArmCtx *ctx) {
   r0 = rc_rd32(r0 + 0u);
   r5 = r3;
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11F942;
+  if ((r0) != (r1)) goto L_11F942;
   { uint32_t _c = (r5 >> 9) & 1u; r0 = r5 << 23; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 5u)) goto L_11FA40;
 L_11F942:
@@ -17241,12 +17185,12 @@ L_11F942:
   r0 = 255u;
   r0 = r0 + 1u;
   (void)rc_sub_f(&cpsr, r6, r0, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_11FA40;
+  if ((r6) > (r0)) goto L_11FA40;
   r1 = r6;
   r0 = r4;
   r14 = (base + 0x11F95Au) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_11F8EC(ctx); if (!rc_finish_call(ctx, base + 0x11F95Au, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r7, 0u, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_11F9B4;
+  if ((int32_t)(r7) >= (int32_t)(0u)) goto L_11F9B4;
   r2 = rc_rd32(r4 + 0u);
   { uint32_t _c = (r5 >> 10) & 1u; r0 = r5 << 22; cpsr = rc_set_nzc(cpsr, r0, _c); }
   r1 = rc_rd32(r2 + 40u);
@@ -17290,7 +17234,7 @@ L_11F9AC:
   r5 = rc_add_f(&cpsr, r5, 1u, 0u);
 L_11F9AE:
   (void)rc_sub_f(&cpsr, r5, r6, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_11F97A;
+  if ((r5) < (r6)) goto L_11F97A;
   goto L_11FA02;
 L_11F9B4:
   r0 = 0u;
@@ -17301,7 +17245,7 @@ L_11F9B4:
   r0 = rc_rd32(r4 + 16u);
   r1 = rc_rd32(r1 + 40u);
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_11F9C8;
+  if ((int32_t)(r0) < (int32_t)(r1)) goto L_11F9C8;
   r0 = r1;
 L_11F9C8:
   rc_wr32(r4 + 12u, r0);
@@ -17334,12 +17278,12 @@ L_11F9FC:
   r5 = rc_add_f(&cpsr, r5, 1u, 0u);
 L_11F9FE:
   (void)rc_sub_f(&cpsr, r5, r6, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_11F9CE;
+  if ((r5) < (r6)) goto L_11F9CE;
 L_11FA02:
   r0 = rc_rd32(r4 + 0u);
   r0 = rc_rd32(r0 + 40u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11FA18;
+  if ((r0) != (0u)) goto L_11FA18;
   r0 = rc_rd32(r4 + 4u);
   { uint32_t _c = (r0 >> 18) & 1u; r1 = r0 << 14; cpsr = rc_set_nzc(cpsr, r1, _c); }
   if (rc_cond(cpsr, 4u)) goto L_11FA18;
@@ -17411,7 +17355,7 @@ L_11FA9A:
   r5 = r5 & 0xFFu;
 L_11FA9E:
   (void)rc_sub_f(&cpsr, r5, r6, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_11FA20;
+  if ((r5) < (r6)) goto L_11FA20;
   r0 = rc_rd32(r4 + 4u);
   r1 = 1u;
   { uint32_t _c = (r1 >> 10) & 1u; r1 = r1 << 22; cpsr = rc_set_nzc(cpsr, r1, _c); }
@@ -17433,14 +17377,14 @@ void fn_11FAB0(ArmCtx *ctx) {
   rc_wr32(r4 + 4u, r0);
   r6 = rc_rd32(r4 + 0u);
   (void)rc_sub_f(&cpsr, r6, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11FBC2;
+  if ((r6) == (0u)) goto L_11FBC2;
   { uint32_t _c = (r0 >> 17) & 1u; r2 = r0 << 15; cpsr = rc_set_nzc(cpsr, r2, _c); }
   if (rc_cond(cpsr, 4u)) goto L_11FBB8;
   r2 = rc_rd32(r4 + 8u);
   (void)rc_sub_f(&cpsr, r2, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_11FAD2;
+  if ((r2) == (0u)) goto L_11FAD2;
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11FAD6;
+  if ((r1) != (0u)) goto L_11FAD6;
 L_11FAD2:
   r5 = 0u; cpsr = rc_set_nz(cpsr, r5);
   goto L_11FAE8;
@@ -17468,7 +17412,7 @@ L_11FAF4:
   r1 = 1u;
   r1 = r1 << 12;
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_11FB22;
+  if ((int32_t)(r0) <= (int32_t)(r1)) goto L_11FB22;
   r0 = r1;
   goto L_11FB22;
 L_11FB0A:
@@ -17497,14 +17441,14 @@ L_11FB24:
 L_11FB36:
   r0 = rc_rd32(r6 + 40u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11FB40;
+  if ((r0) != (0u)) goto L_11FB40;
   rc_wr32(r4 + 12u, r0);
   goto L_11FBB8;
 L_11FB40:
   r1 = 1u;
   r1 = r1 << 20;
   (void)rc_sub_f(&cpsr, r5, 0u, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_11FB80;
+  if ((int32_t)(r5) <= (int32_t)(0u)) goto L_11FB80;
   r2 = rc_rd32(r4 + 4u);
   { uint32_t _c = (r2 >> 18) & 1u; r3 = r2 << 14; cpsr = rc_set_nzc(cpsr, r3, _c); }
   if (rc_cond(cpsr, 5u)) goto L_11FB68;
@@ -17521,7 +17465,7 @@ L_11FB52:
 L_11FB60:
   r2 = rc_rd32(r6 + 40u);
   (void)rc_sub_f(&cpsr, r0, r2, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_11FB52;
+  if ((int32_t)(r0) > (int32_t)(r2)) goto L_11FB52;
   goto L_11FBB8;
 L_11FB68:
   r1 = rc_rd32(r4 + 12u);
@@ -17537,7 +17481,7 @@ L_11FB68:
   goto L_11FBB8;
 L_11FB80:
   (void)rc_sub_f(&cpsr, r5, 0u, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_11FBB8;
+  if ((int32_t)(r5) >= (int32_t)(0u)) goto L_11FBB8;
   r0 = rc_rd32(r4 + 4u);
   { uint32_t _c = (r0 >> 18) & 1u; r2 = r0 << 14; cpsr = rc_set_nzc(cpsr, r2, _c); }
   if (rc_cond(cpsr, 5u)) goto L_11FBA2;
@@ -17553,7 +17497,7 @@ L_11FB8E:
   rc_wr32(r4 + 12u, r0);
 L_11FB9C:
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_11FB8E;
+  if ((int32_t)(r0) < (int32_t)(0u)) goto L_11FB8E;
   goto L_11FBB8;
 L_11FBA2:
   r1 = rc_rd32(r4 + 12u);
@@ -17570,7 +17514,7 @@ L_11FBB8:
   r0 = rc_rd32(r4 + 12u);
   r1 = rc_rd32(r6 + 40u);
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_11FBCA;
+  if ((int32_t)(r0) >= (int32_t)(r1)) goto L_11FBCA;
   goto L_11FBC4;
 L_11FBC2:
   goto L_11FBCA;
@@ -17591,7 +17535,7 @@ void fn_11FBD0(ArmCtx *ctx) {
   r1 = rc_rd32(r0 + 12u);
   r5 = r6 << 1;
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_11FBEE;
+  if ((r1) != (0u)) goto L_11FBEE;
   r1 = rc_rd32(r4 + 36u);
   r0 = 0u;
   r2 = r0;
@@ -17802,7 +17746,7 @@ L_11FD76:
   r0 = 255u;
   r0 = r0 + 1u;
   (void)rc_sub_f(&cpsr, r7, r0, 0u);
-  if (rc_cond(cpsr, 9u)) goto L_11FD9E;
+  if ((r7) <= (r0)) goto L_11FD9E;
   r0 = rc_rd32(r6 + 0u);
   r1 = rc_rd32(r6 + 28u);
   r2 = r5;
@@ -17830,7 +17774,7 @@ L_11FDBE:
   r4 = rc_add_f(&cpsr, r4, 1u, 0u);
 L_11FDC0:
   (void)rc_sub_f(&cpsr, r4, r7, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_11FDA2;
+  if ((r4) < (r7)) goto L_11FDA2;
   r1 = rc_rd32_a(r13 + 0u); r2 = rc_rd32_a(r13 + 4u); r3 = rc_rd32_a(r13 + 8u); r4 = rc_rd32_a(r13 + 12u); r5 = rc_rd32_a(r13 + 16u); r6 = rc_rd32_a(r13 + 20u); r7 = rc_rd32_a(r13 + 24u); { uint32_t _pc = rc_rd32_a(r13 + 28u); r13 += 32u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); ctx->r[15] = base + 0x11FDCCu; ctx->cpsr = (cpsr & ~CPSR_T) | CPSR_T; return;
 }
@@ -18115,7 +18059,7 @@ void fn_120004(ArmCtx *ctx) {
   r5 = r0;
   r0 = rc_rd32(r0 + 0u);
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_120034;
+  if ((r1) == (0u)) goto L_120034;
   { uint32_t _c = (r0 >> 4) & 1u; r0 = r0 << 28; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 5u)) goto L_12002A;
   r0 = 1u;
@@ -18180,7 +18124,7 @@ void fn_12006C(ArmCtx *ctx) {
   r14 = (base + 0x12008Au) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_120B44(ctx); if (!rc_finish_call(ctx, base + 0x12008Au, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   r1 = rc_rd32(r6 + 16u);
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1200B4;
+  if ((r0) != (r1)) goto L_1200B4;
   r0 = r4;
   r14 = (base + 0x120096u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_120042(ctx); if (!rc_finish_call(ctx, base + 0x120096u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r4=ctx->r[4]; r5=ctx->r[5]; r6=ctx->r[6]; r7=ctx->r[7]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   r1 = rc_rd32(r6 + 48u);
@@ -18264,7 +18208,7 @@ L_120108:
 L_12012E:
   r1 = rc_rd32(r5 + 32u);
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_120108;
+  if ((r1) > (r0)) goto L_120108;
   r0 = rc_rd32_a(r13 + 40u);
   rc_wr32(r4 + 36u, r7);
   rc_wr32(r4 + 12u, r7);
@@ -18296,7 +18240,7 @@ L_120168:
 L_12016C:
   r1 = rc_rd32_a(r13 + 40u);
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_12017C;
+  if ((r1) == (0u)) goto L_12017C;
   r1 = rc_rd32_a(r13 + 40u);
   rc_wr32(r0 + 24u, r7);
   rc_wr32(r0 + 0u, r7);
@@ -18444,7 +18388,7 @@ L_12024A:
   r0 = 1u;
   r0 = r0 << 12;
   (void)rc_sub_f(&cpsr, r4, r0, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_12029C;
+  if ((r4) != (r0)) goto L_12029C;
   r1 = rc_rd32_a(r13 + 16u);
   r0 = rc_rd32_a(r13 + 12u);
   goto L_1202EE;
@@ -18651,7 +18595,7 @@ void fn_12040C(ArmCtx *ctx) {
   rc_wr32_a(r13 + 28u, r0);
   r0 = rc_rd32(r4 + 12u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_12051A;
+  if ((r0) == (0u)) goto L_12051A;
   r1 = rc_rd32(r0 + 20u);
   r0 = rc_rd32(r0 + 16u);
   r6 = rc_rd32_a(base + 0x12079Cu);
@@ -18882,7 +18826,7 @@ L_1205DE:
   if (rc_cond(cpsr, 0u)) goto L_120650;
   r0 = rc_rd32(r4 + 64u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_120650;
+  if ((r0) == (0u)) goto L_120650;
   r0 = rc_rd32(r4 + 36u);
   r1 = rc_rd32(r4 + 40u);
   r5 = 0u; cpsr = rc_set_nz(cpsr, r5);
@@ -18926,7 +18870,7 @@ L_12063A:
   r1 = 1u;
   r1 = r1 << 12;
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_120690;
+  if ((int32_t)(r0) < (int32_t)(r1)) goto L_120690;
   r0 = 0u; cpsr = rc_set_nz(cpsr, r0);
   rc_wr32(r4 + 32u, r0);
   rc_wr32(r4 + 64u, r0);
@@ -18990,7 +18934,7 @@ L_120696:
   rc_wr32_a(r13 + 16u, r0);
   r0 = rc_rd32(r7 + 20u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_12074E;
+  if ((r0) == (0u)) goto L_12074E;
   r0 = rc_rd32(r7 + 24u);
   rc_wr32_a(r13 + 0u, r0);
   goto L_1206EE;
@@ -19024,7 +18968,7 @@ L_1206EE:
   if ((int32_t)r0 < (int32_t)r1) goto L_12070C;
   r0 = rc_rd32(r7 + 20u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_12070C;
+  if ((int32_t)(r0) <= (int32_t)(0u)) goto L_12070C;
   r0 = 0u; cpsr = rc_set_nz(cpsr, r0);
   rc_wr32(r7 + 20u, r0);
   goto L_120756;
@@ -19033,7 +18977,7 @@ L_12070C:
   if ((int32_t)r0 > (int32_t)0u) goto L_120756;
   r0 = rc_rd32(r7 + 20u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_120756;
+  if ((int32_t)(r0) >= (int32_t)(0u)) goto L_120756;
   r0 = 0u; cpsr = rc_set_nz(cpsr, r0);
   rc_wr32(r7 + 20u, r0);
   rc_wr32(r7 + 0u, r0);
@@ -19178,7 +19122,7 @@ void fn_120816(ArmCtx *ctx) {
   r0 = r0 + 116u;
   r3 = 0u;
   (void)rc_sub_f(&cpsr, r4, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_120838;
+  if ((r4) == (0u)) goto L_120838;
   rc_wr32(r0 + 24u, r3);
   rc_wr32(r0 + 20u, r4);
   rc_wr32(r0 + 0u, r3);
@@ -19648,7 +19592,7 @@ L_120C84:
   r14 = (base + 0x120CAEu) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_0B9638(ctx); if (!rc_finish_call(ctx, base + 0x120CAEu, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   r0 = rc_rd8(r4 + 17u);
   (void)rc_sub_f(&cpsr, r0, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_120CBC;
+  if ((r0) != (1u)) goto L_120CBC;
 L_120CB4:
   r2 = 32u;
   r0 = rc_rd32_a(r13 + 12u);
@@ -19677,7 +19621,7 @@ L_120CD0:
   r2 = rc_rd32_a(base + 0x120E28u);
   r1 = 0u;
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_120D90;
+  if ((r0) == (0u)) goto L_120D90;
   r0 = rc_rd8(r4 + 16u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   r0 = rc_rd32(r4 + 28u);
@@ -19721,7 +19665,7 @@ L_120D2C:
   if (r2 < r1) goto L_120D7C;
   r0 = rc_rd8(r4 + 17u);
   (void)rc_sub_f(&cpsr, r0, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_120D4E;
+  if ((r0) != (1u)) goto L_120D4E;
   r3 = rc_rd32_a(r13 + 12u);
   goto L_120D50;
 L_120D4E:
@@ -19749,7 +19693,7 @@ L_120D72:
   r2 = rc_rd8(r4 + 17u);
   r2 = r2 << 5;
   (void)rc_sub_f(&cpsr, r2, r0, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_120D56;
+  if ((int32_t)(r2) > (int32_t)(r0)) goto L_120D56;
   goto L_120D86;
 L_120D7C:
   r1 = rc_rd32(r4 + 28u);
@@ -19771,7 +19715,7 @@ L_120D98:
   r6 = rc_rd32(r4 + 32u);
   r6 = rc_rd8((r6 + r0));
   (void)rc_sub_f(&cpsr, r6, r0, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_120DA4;
+  if ((r6) == (r0)) goto L_120DA4;
   rc_wr32_a(r13 + 8u, r1);
   goto L_120DAA;
 L_120DA4:
@@ -19781,7 +19725,7 @@ L_120DA6:
 L_120DAA:
   r0 = rc_rd32(r5 + 0u);
   (void)rc_sub_f(&cpsr, r0, r2, 0u);
-  if (rc_cond(cpsr, 2u)) goto L_120DB4;
+  if ((r0) >= (r2)) goto L_120DB4;
   rc_wr32_a(r13 + 8u, r1);
   goto L_120DC8;
 L_120DB4:
@@ -19793,13 +19737,13 @@ L_120DB4:
   r3 = r13;
   r0 = rc_rd8(r3 + 8u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_120DDE;
+  if ((r0) != (0u)) goto L_120DDE;
 L_120DC8:
   r0 = rc_rd32_a(base + 0x120E28u);
   r1 = rc_rd32(r5 + 0u);
   r0 = r0 + 254u;
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 2u)) goto L_120DDE;
+  if ((r1) >= (r0)) goto L_120DDE;
   r1 = rc_rd32(r4 + 28u);
   r0 = rc_rd32(r4 + 32u);
   r2 = 8u;
@@ -19898,7 +19842,7 @@ L_120E6A:
   if (rc_cond(cpsr, 0u)) goto L_120E8A;
   r0 = r0 + 18u;
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_120E84;
+  if ((r1) == (0u)) goto L_120E84;
   r0 = rc_rd32_a(base + 0x120FC4u);
   r1 = rc_rd32_a(r13 + 72u);
   r0 = rc_rd32(r0 + 0u);
@@ -19920,7 +19864,7 @@ L_120E90:
   r0 = rc_rd32_a(r13 + 80u);
   r5 = r5 + 18u;
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_120EAE;
+  if ((r0) == (0u)) goto L_120EAE;
   r0 = rc_rd32_a(base + 0x120FC4u);
   r1 = rc_rd32_a(r13 + 72u);
   r0 = rc_rd32(r0 + 0u);
@@ -20098,7 +20042,7 @@ L_120FF8:
   { uint32_t _c = (r1 >> 31) & 1u; r1 = r1 << 1; cpsr = rc_set_nzc(cpsr, r1, _c); }
 L_120FFC:
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_120FF8;
+  if ((int32_t)(r1) >= (int32_t)(0u)) goto L_120FF8;
 L_121000:
   r0 = rc_rd32(r5 + 36u);
   r4 = 0u; cpsr = rc_set_nz(cpsr, r4);
@@ -20126,7 +20070,7 @@ L_121008:
   goto L_121046;
 L_121032:
   (void)rc_sub_f(&cpsr, r0, r7, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_12104E;
+  if ((r0) == (r7)) goto L_12104E;
   r0 = rc_rd8(r5 + 16u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   r0 = rc_rd32_a(r13 + 4u);
@@ -20142,7 +20086,7 @@ L_121046:
 L_121048:
   r0 = rc_rd32(r5 + 28u);
   (void)rc_sub_f(&cpsr, r0, r4, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_121008;
+  if ((r0) > (r4)) goto L_121008;
 L_12104E:
   r13 += 20u;
   r4 = rc_rd32_a(r13 + 0u); r5 = rc_rd32_a(r13 + 4u); r6 = rc_rd32_a(r13 + 8u); r7 = rc_rd32_a(r13 + 12u); { uint32_t _pc = rc_rd32_a(r13 + 16u); r13 += 20u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
@@ -20183,7 +20127,7 @@ void fn_12107C(ArmCtx *ctx) {
   r1 = rc_rd32_a(base + 0x1210A0u);
   r3 = rc_rd32(r4 + 32u);
   (void)rc_sub_f(&cpsr, r3, r1, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_12109E;
+  if ((r3) == (r1)) goto L_12109E;
   r1 = rc_rd32(r4 + 28u);
   r2 = 0u; cpsr = rc_set_nz(cpsr, r2);
   goto L_121098;
@@ -20295,9 +20239,7 @@ void fn_125A20(ArmCtx *ctx) {
   r0 = rc_rd32_a((base + 0x125A5Cu) + 52u);
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + 0u); uint32_t _a = (r0 + 0u); r0 = rc_rd8(_a); }
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 0u)) {
-    goto L_125A74;
-  }
+  if ((r0) == (0x0u)) goto L_125A74;
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 16u); uint32_t _a = (r4 + 16u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x1u; uint32_t _res = r0 & ~_o2; r0 = _res; }
   r14 = (base + 0x125A70u) | 0u; cpsr = (cpsr & ~CPSR_T) | 0u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_0936B4(ctx); if (!rc_finish_call(ctx, base + 0x125A70u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
@@ -20358,9 +20300,7 @@ L_125AE8:
   }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 12u); uint32_t _a = (r4 + 12u); r0 = rc_rd8(_a); }
   { uint32_t _o2 = 0x1u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_125B14;
-  }
+  if ((r0 & 0x1u) != 0u) goto L_125B14;
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 0u); uint32_t _a = (r4 + 0u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x4u; uint32_t _res = _o2; r1 = _res; }
   r14 = (base + 0x125B0Cu) | 0u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_0BD6BC(ctx); if (!rc_finish_call(ctx, base + 0x125B0Cu, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
@@ -20436,19 +20376,15 @@ void fn_125B9C(ArmCtx *ctx) {
   { uint32_t _o2 = 0x0u; uint32_t _res = _o2; r6 = _res; }
   { uint32_t _o2 = r6; uint32_t _res = _o2; r5 = _res; }
   { uint32_t _o2 = 0x0u; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 9u)) {
-    goto L_125D2C;
-  }
+  if ((r0) <= (0x0u)) goto L_125D2C;
   r3 = rc_rd32_a((base + 0x125BF8u) + 632u);
   r12 = rc_rd32_a((base + 0x125BFCu) + 632u);
 L_125BF8:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 16u); uint32_t _a = (r4 + 16u); r0 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r0 + rc_arm_shift(cpsr, r5, 0u, 2u, 0, &_sc)); uint32_t _a = (r0 + rc_arm_shift(cpsr, r5, 0u, 2u, 0, &_sc)); r1 = rc_rd32(_a); }
+  { uint32_t _ea = (r0 + (r5 << 2u)); uint32_t _a = (r0 + (r5 << 2u)); r1 = rc_rd32(_a); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + 4u); uint32_t _a = (r1 + 4u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = r8; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_125C20;
-  }
+  if ((r0) != (r8)) goto L_125C20;
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r7 + 16u); uint32_t _a = (r7 + 16u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x1u; uint32_t _sc = (cpsr & CPSR_C) ? 1u : 0u; (void)_sc; cpsr = rc_set_nzc(cpsr, r0 & _o2, _sc); }
   if (rc_cond(cpsr, 0u)) {
@@ -20473,9 +20409,7 @@ L_125C30:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 20u); uint32_t _a = (r4 + 20u); r0 = rc_rd32(_a); }
   { uint32_t _o2 = 0x1u; uint32_t _res = (r5 + _o2); r5 = _res; }
   { uint32_t _o2 = r5; (void)rc_sub_f(&cpsr, r0, _o2, 0u); }
-  if (rc_cond(cpsr, 8u)) {
-    goto L_125BF8;
-  }
+  if ((r0) > (r5)) goto L_125BF8;
   if (r6 == 0x0u) goto L_125D2C;
   { uint32_t _o2 = 0x0u; uint32_t _res = _o2; r2 = _res; }
   { uint32_t _o2 = 0x224u; uint32_t _sc = 0u; (void)_sc; uint32_t _res = ((base + 0x125C54u) + _o2); r1 = _res; }
@@ -20579,12 +20513,10 @@ L_125D80:
     { uint32_t _o2 = r0; uint32_t _res = r1 & ~_o2; r1 = _res; }
   }
   { uint32_t _o2 = 0x1u; (void)rc_sub_f(&cpsr, r1, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_125DBC;
-  }
+  if ((r1) != (0x1u)) goto L_125DBC;
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 16u); uint32_t _a = (r4 + 16u); r2 = rc_rd32(_a); }
   { uint32_t _o2 = r0; uint32_t _res = (r5 + _o2); r12 = _res; }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + rc_arm_shift(cpsr, r12, 0u, 2u, 0, &_sc)); uint32_t _a = (r2 + rc_arm_shift(cpsr, r12, 0u, 2u, 0, &_sc)); r14 = rc_rd32(_a); }
+  { uint32_t _ea = (r2 + (r12 << 2u)); uint32_t _a = (r2 + (r12 << 2u)); r14 = rc_rd32(_a); }
   { uint32_t _o2 = (r12 << 2u); uint32_t _res = (r3 + _o2); r12 = _res; }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + r12); uint32_t _a = (r2 + r12); rc_wr32(_a, r14); }
 L_125DBC:
@@ -20599,13 +20531,13 @@ L_125DCC:
   { uint32_t _o2 = r0; uint32_t _res = (r5 + _o2); r1 = _res; }
   { uint32_t _o2 = 0x2u; uint32_t _res = (r0 - _o2); r0 = _res; }
   { uint32_t _o2 = (r1 << 2u); uint32_t _res = (r3 + _o2); r6 = _res; }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); uint32_t _a = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); r14 = rc_rd32(_a); }
+  { uint32_t _ea = (r2 + (r1 << 2u)); uint32_t _a = (r2 + (r1 << 2u)); r14 = rc_rd32(_a); }
   { uint32_t _o2 = 0x1u; (void)rc_add_f(&cpsr, r0, _o2, 0u); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + r6); uint32_t _a = (r2 + r6); rc_wr32(_a, r14); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 16u); uint32_t _a = (r4 + 16u); r2 = rc_rd32(_a); }
   { uint32_t _o2 = (r1 << 2u); uint32_t _res = (r12 + _o2); r14 = _res; }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + r14); uint32_t _a = (r2 + r14); r14 = rc_rd32(_a); }
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); uint32_t _a = (r2 + rc_arm_shift(cpsr, r1, 0u, 2u, 0, &_sc)); rc_wr32(_a, r14); }
+  { uint32_t _ea = (r2 + (r1 << 2u)); uint32_t _a = (r2 + (r1 << 2u)); rc_wr32(_a, r14); }
   if (rc_cond(cpsr, 12u)) {
     goto L_125DCC;
   }
@@ -20615,7 +20547,7 @@ L_125DFC:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 20u); uint32_t _a = (r4 + 20u); rc_wr32(_a, r0); }
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r4 + 16u); uint32_t _a = (r4 + 16u); r1 = rc_rd32(_a); }
   r0 = rc_rd32_a(r13 + 0u);
-  { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r1 + rc_arm_shift(cpsr, r5, 0u, 2u, 0, &_sc)); uint32_t _a = (r1 + rc_arm_shift(cpsr, r5, 0u, 2u, 0, &_sc)); rc_wr32(_a, r0); }
+  { uint32_t _ea = (r1 + (r5 << 2u)); uint32_t _a = (r1 + (r5 << 2u)); rc_wr32(_a, r0); }
   { uint32_t _a = r13; uint32_t _wb = (r13 + 40u); r3 = rc_rd32_a(_a + 0u); r4 = rc_rd32_a(_a + 4u); r5 = rc_rd32_a(_a + 8u); r6 = rc_rd32_a(_a + 12u); r7 = rc_rd32_a(_a + 16u); r8 = rc_rd32_a(_a + 20u); r9 = rc_rd32_a(_a + 24u); r10 = rc_rd32_a(_a + 28u); r11 = rc_rd32_a(_a + 32u); uint32_t _npc = rc_rd32_a(_a + 36u); r13 = _wb; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[8]=r8; ctx->r[9]=r9; ctx->r[10]=r10; ctx->r[11]=r11; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _npc); return; }
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[8]=r8; ctx->r[9]=r9; ctx->r[10]=r10; ctx->r[11]=r11; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); ctx->r[15] = base + 0x125E98u; ctx->cpsr = (cpsr & ~CPSR_T) | 0u; return;
 }
@@ -20671,9 +20603,7 @@ L_125EE4:
 L_125F24:
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r2 + 2u); uint32_t _a = (r2 + 2u); r4 = rc_rd8(_a); }
   { uint32_t _o2 = 0xFFu; (void)rc_sub_f(&cpsr, r4, _o2, 0u); }
-  if (rc_cond(cpsr, 1u)) {
-    goto L_125FAC;
-  }
+  if ((r4) != (0xFFu)) goto L_125FAC;
   { uint32_t _o2 = 0x1u; uint32_t _res = rc_sub_f(&cpsr, r3, _o2, 0u); r3 = _res; }
   { uint32_t _o2 = 0x4u; uint32_t _res = (r2 + _o2); r2 = _res; }
   if (rc_cond(cpsr, 3u)) {
@@ -20826,9 +20756,7 @@ L_12613C:
   { uint32_t _o2 = 0x4u; uint32_t _res = (r12 + _o2); r12 = _res; }
   { uint32_t _o2 = (r3 << 2u); uint32_t _res = (r2 + _o2); r2 = _res; }
   { uint32_t _o2 = r12; (void)rc_sub_f(&cpsr, r2, _o2, 0u); }
-  if (rc_cond(cpsr, 8u)) {
-    goto L_125EC0;
-  }
+  if ((r2) > (r12)) goto L_125EC0;
   { uint32_t _sc = 0; (void)_sc; uint32_t _ea = (r13 + 4u); uint32_t _a = r13; r4 = rc_rd32(_a); r13 = _ea; }
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, r14); return;
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); ctx->r[15] = base + 0x126158u; ctx->cpsr = (cpsr & ~CPSR_T) | 0u; return;
@@ -20940,7 +20868,7 @@ L_12658E:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_126590:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_12658E;
+  if ((r0) > (r1)) goto L_12658E;
   r0 = rc_rd8(r4 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_1265A6;
@@ -21028,7 +20956,7 @@ L_126620:
   r4 = r4 << 2;
   r2 = r2 + r4;
   (void)rc_sub_f(&cpsr, r2, r3, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_1265CA;
+  if ((r2) > (r3)) goto L_1265CA;
   r4 = rc_rd32_a(r13 + 0u); r5 = rc_rd32_a(r13 + 4u); { uint32_t _pc = rc_rd32_a(r13 + 8u); r13 += 12u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); ctx->r[15] = base + 0x12662Eu; ctx->cpsr = (cpsr & ~CPSR_T) | CPSR_T; return;
 }
@@ -21060,12 +20988,12 @@ L_126654:
   { uint32_t _c = (r1 >> 0) & 1u; r1 = r1 >> 1; cpsr = rc_set_nzc(cpsr, r1, _c); }
 L_126656:
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_12664E;
+  if ((r1) != (0u)) goto L_12664E;
   r2 = rc_add_f(&cpsr, r2, 1u, 0u);
 L_12665C:
   r1 = rc_rd32_a(r13 + 4u);
   (void)rc_sub_f(&cpsr, r1, r2, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_126646;
+  if ((r1) > (r2)) goto L_126646;
   r2 = rc_rd32_a(r13 + 0u); r3 = rc_rd32_a(r13 + 4u); { uint32_t _pc = rc_rd32_a(r13 + 8u); r13 += 12u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); ctx->r[15] = base + 0x126664u; ctx->cpsr = (cpsr & ~CPSR_T) | CPSR_T; return;
 }
@@ -21112,7 +21040,7 @@ L_1266A8:
   r6 = r0 >> 5;
   r0 = rc_rd8(r7 + 0u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1266B8;
+  if ((r0) != (0u)) goto L_1266B8;
   r0 = rc_rd32(r4 + 20u);
   goto L_1266C0;
 L_1266B8:
@@ -21245,7 +21173,7 @@ L_1267BC:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_1267BE:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_1267BC;
+  if ((r0) > (r1)) goto L_1267BC;
   r0 = rc_rd8(r4 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_1267D4;
@@ -21569,7 +21497,7 @@ L_1269F8:
   goto L_126A6A;
 L_126A36:
   (void)rc_sub_f(&cpsr, r3, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_126A3E;
+  if ((r3) != (0u)) goto L_126A3E;
   r3 = 1u;
   r4 = rc_add_f(&cpsr, r4, 4u, 0u);
 L_126A3E:
@@ -21622,12 +21550,12 @@ L_126A8C:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_126A8E:
   (void)rc_sub_f(&cpsr, r3, r1, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_126A74;
+  if ((int32_t)(r3) > (int32_t)(r1)) goto L_126A74;
   r6 = rc_add_f(&cpsr, r6, 1u, 0u);
 L_126A94:
   r0 = rc_rd32_a(r13 + 16u);
   (void)rc_sub_f(&cpsr, r6, r0, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_1269F8;
+  if ((int32_t)(r6) < (int32_t)(r0)) goto L_1269F8;
   r13 += 24u;
   r4 = rc_rd32_a(r13 + 0u); r5 = rc_rd32_a(r13 + 4u); r6 = rc_rd32_a(r13 + 8u); r7 = rc_rd32_a(r13 + 12u); { uint32_t _pc = rc_rd32_a(r13 + 16u); r13 += 20u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); ctx->r[15] = base + 0x126A9Eu; ctx->cpsr = (cpsr & ~CPSR_T) | CPSR_T; return;
@@ -21713,7 +21641,7 @@ void fn_126B28(ArmCtx *ctx) {
   r5 = r0;
   r0 = rc_rd8(r0 + 16u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_126B48;
+  if ((r0) == (0u)) goto L_126B48;
   r0 = r4;
   r14 = (base + 0x126B44u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_126A9E(ctx); if (!rc_finish_call(ctx, base + 0x126B44u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   r0 = 0u; cpsr = rc_set_nz(cpsr, r0);
@@ -21977,7 +21905,7 @@ void fn_126D10(ArmCtx *ctx) {
   r1 = rc_rd16(r1 + 30u);
   rc_wr32_a(r13 + 0u, r0);
   (void)rc_sub_f(&cpsr, r1, r6, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_126D2E;
+  if ((r1) != (r6)) goto L_126D2E;
   r0 = 0u; cpsr = rc_set_nz(cpsr, r0);
   rc_wr8(r4 + 20u, (uint8_t)r0);
   rc_wr16(r4 + 22u, (uint16_t)r0);
@@ -22001,7 +21929,7 @@ L_126D3E:
   if (r3 != r6) goto L_126D58;
   r0 = rc_rd16(r2 + 2u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_126D54;
+  if ((r0) == (0u)) goto L_126D54;
   r0 = 1u; cpsr = rc_set_nz(cpsr, r0);
   rc_wr16(r2 + 2u, (uint16_t)r0);
 L_126D54:
@@ -22105,7 +22033,7 @@ L_126DEA:
   r0 = rc_rd32_a(base + 0x126F24u);
   r0 = rc_rd32(r0 + 0u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_126E36;
+  if ((r0) == (0u)) goto L_126E36;
   r0 = rc_rd32_a(base + 0x126F28u);
   r0 = rc_rd32(r0 + 0u);
   r0 = rc_rd32(r0 + 0u);
@@ -22146,10 +22074,10 @@ L_126E44:
   r1 = r1 - 32u;
   if (r1 <= 3u) goto L_126E7A;
   (void)rc_sub_f(&cpsr, r0, 39u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_126E7E;
+  if ((r0) != (39u)) goto L_126E7E;
 L_126E7A:
   (void)rc_sub_f(&cpsr, r2, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_126E88;
+  if ((r2) != (0u)) goto L_126E88;
 L_126E7E:
   r3 = r13;
   r0 = rc_rd16(r3 + 28u);
@@ -22410,7 +22338,7 @@ L_1270BA:
   r3 = rc_add_f(&cpsr, r3, 1u, 0u);
 L_1270BC:
   (void)rc_sub_f(&cpsr, r3, r0, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_1270A0;
+  if ((r3) < (r0)) goto L_1270A0;
   r4 = rc_rd32_a(r13 + 0u); r5 = rc_rd32_a(r13 + 4u); r6 = rc_rd32_a(r13 + 8u); r7 = rc_rd32_a(r13 + 12u); { uint32_t _pc = rc_rd32_a(r13 + 16u); r13 += 20u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); ctx->r[15] = base + 0x1270C2u; ctx->cpsr = (cpsr & ~CPSR_T) | CPSR_T; return;
 }
@@ -22452,7 +22380,7 @@ L_1270FE:
   r6 = rc_add_f(&cpsr, r6, 1u, 0u);
 L_127100:
   (void)rc_sub_f(&cpsr, r6, r12, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_1270CC;
+  if ((r6) < (r12)) goto L_1270CC;
   r1 = rc_rd32_a(r13 + 0u); r2 = rc_rd32_a(r13 + 4u); r3 = rc_rd32_a(r13 + 8u); r4 = rc_rd32_a(r13 + 12u); r5 = rc_rd32_a(r13 + 16u); r6 = rc_rd32_a(r13 + 20u); r7 = rc_rd32_a(r13 + 24u); { uint32_t _pc = rc_rd32_a(r13 + 28u); r13 += 32u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); ctx->r[15] = base + 0x127108u; ctx->cpsr = (cpsr & ~CPSR_T) | CPSR_T; return;
 }
@@ -22518,7 +22446,7 @@ L_12719A:
   r0 = rc_add_f(&cpsr, r0, 1u, 0u);
 L_12719C:
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_12719A;
+  if ((r1) > (r0)) goto L_12719A;
   r0 = rc_rd8(r6 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_1271B0;
@@ -22535,7 +22463,7 @@ L_1271B8:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_1271BA:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_1271B8;
+  if ((r0) > (r1)) goto L_1271B8;
   r0 = rc_rd8(r6 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_1271CE;
@@ -22689,7 +22617,7 @@ void fn_1272FE(ArmCtx *ctx) {
   r5 = r0;
   r2 = rc_rd32(r0 + 4u);
   (void)rc_sub_f(&cpsr, r2, r1, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_127316;
+  if ((r2) < (r1)) goto L_127316;
   r0 = r1;
   goto L_12730E;
 L_12730C:
@@ -22776,7 +22704,7 @@ void fn_127398(ArmCtx *ctx) {
   r4 = r0;
   r2 = rc_rd32(r0 + 4u);
   (void)rc_sub_f(&cpsr, r2, r1, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_1273B0;
+  if ((r2) < (r1)) goto L_1273B0;
   r0 = r1;
   goto L_1273A8;
 L_1273A6:
@@ -22790,7 +22718,7 @@ L_1273B0:
   r5 = r1 - r2;
   r1 = r2 + r5;
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 2u)) goto L_1273CA;
+  if ((r0) >= (r1)) goto L_1273CA;
   r2 = 2u;
   if (r0 < 16u) goto L_1273C2;
   { uint32_t _c = (r0 >> 2) & 1u; r2 = r0 >> 3; cpsr = rc_set_nzc(cpsr, r2, _c); }
@@ -22850,7 +22778,7 @@ L_127412:
   r4 = rc_rd32_a(r13 + 0u); { uint32_t _pc = rc_rd32_a(r13 + 4u); r13 += 8u; do { ctx->r[0]=r0; ctx->r[4]=r4; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
 L_127422:
   (void)rc_sub_f(&cpsr, r0, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_127432;
+  if ((r0) != (1u)) goto L_127432;
   r0 = 28u;
   r14 = (base + 0x12742Cu) | 1u; cpsr = (cpsr & ~CPSR_T) | 0u; do { ctx->r[0]=r0; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_0936D4(ctx); if (!rc_finish_call(ctx, base + 0x12742Cu, r13)) return; do { r0=ctx->r[0]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   r14 = (base + 0x127430u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_127334(ctx); if (!rc_finish_call(ctx, base + 0x127430u, r13)) return; do { r0=ctx->r[0]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
@@ -22908,7 +22836,7 @@ L_12748A:
   r0 = rc_add_f(&cpsr, r0, 1u, 0u);
 L_12748C:
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_12748A;
+  if ((r1) > (r0)) goto L_12748A;
   r0 = rc_rd8(r4 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_1274A2;
@@ -22952,7 +22880,7 @@ L_1274D8:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_1274DA:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_1274D8;
+  if ((r0) > (r1)) goto L_1274D8;
   r0 = rc_rd8(r4 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_1274F0;
@@ -23208,7 +23136,7 @@ void fn_1276BC(ArmCtx *ctx) {
   r6 = rc_rd32_a(base + 0x1277C4u);
   r0 = rc_rd8(r6 + 0u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1276EE;
+  if ((r0) == (0u)) goto L_1276EE;
   r5 = 0u; cpsr = rc_set_nz(cpsr, r5);
   goto L_1276E2;
 L_1276CC:
@@ -23267,7 +23195,7 @@ L_12773C:
   if (rc_cond(cpsr, 1u)) goto L_12777C;
   r0 = rc_rd8(r6 + 0u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_127770;
+  if ((r0) != (0u)) goto L_127770;
   r3 = 1u; cpsr = rc_set_nz(cpsr, r3);
   rc_wr32_a(r13 + 4u, r7);
   goto L_127768;
@@ -23277,7 +23205,7 @@ L_12774C:
   r1 = r2 + r1;
   r1 = rc_rd32(r1 + 0u);
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_127762;
+  if ((r1) == (0u)) goto L_127762;
   r2 = rc_rd32_a(r13 + 4u);
   r1 = r3;
   { uint32_t _c; r1 = rc_arm_shift(cpsr, r1, 0u, r0, 1, &_c); cpsr = rc_set_nzc(cpsr, r1, _c); }
@@ -23329,7 +23257,7 @@ L_1277B8:
 L_1277BA:
   r0 = rc_rd32(r4 + 8u);
   (void)rc_sub_f(&cpsr, r0, r5, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_12773C;
+  if ((r0) > (r5)) goto L_12773C;
   r1 = rc_rd32_a(r13 + 0u); r2 = rc_rd32_a(r13 + 4u); r3 = rc_rd32_a(r13 + 8u); r4 = rc_rd32_a(r13 + 12u); r5 = rc_rd32_a(r13 + 16u); r6 = rc_rd32_a(r13 + 20u); r7 = rc_rd32_a(r13 + 24u); { uint32_t _pc = rc_rd32_a(r13 + 28u); r13 += 32u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
   do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); ctx->r[15] = base + 0x1277C8u; ctx->cpsr = (cpsr & ~CPSR_T) | CPSR_T; return;
 }
@@ -23372,7 +23300,7 @@ L_1277EC:
   r2 = r0 >> 1;
   if (r1 < r2) goto L_12781E;
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 9u)) goto L_127824;
+  if ((r1) <= (r0)) goto L_127824;
 L_12781E:
   r0 = r4;
   r14 = (base + 0x127824u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_036FAC(ctx); if (!rc_finish_call(ctx, base + 0x127824u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
@@ -23540,7 +23468,7 @@ L_127940:
   r0 = r6;
   r14 = (base + 0x12795Au) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_127B00(ctx); if (!rc_finish_call(ctx, base + 0x12795Au, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_127962;
+  if ((r0) == (0u)) goto L_127962;
   rc_wr32(r7 + 20u, r4);
   goto L_12790A;
 L_127962:
@@ -23551,7 +23479,7 @@ L_127962:
   r0 = rc_rd32(r6 + 4u);
   r0 = r0 + r1;
   (void)rc_sub_f(&cpsr, r0, r5, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_127940;
+  if ((r0) > (r5)) goto L_127940;
   goto L_127980;
 L_127974:
   r0 = rc_rd32_a(r13 + 0u);
@@ -23655,7 +23583,7 @@ void fn_127A1C(ArmCtx *ctx) {
   r2 = r0 >> 1;
   if (r1 < r2) goto L_127A42;
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 9u)) goto L_127A48;
+  if ((r1) <= (r0)) goto L_127A48;
 L_127A42:
   r0 = r4;
   r14 = (base + 0x127A48u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_1272D6(ctx); if (!rc_finish_call(ctx, base + 0x127A48u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
@@ -23710,7 +23638,7 @@ L_127A92:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_127A94:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_127A92;
+  if ((r0) > (r1)) goto L_127A92;
   r0 = rc_rd8(r4 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_127AAA;
@@ -23856,7 +23784,7 @@ L_127B56:
   r4 = rc_rd32_a(r13 + 0u); r5 = rc_rd32_a(r13 + 4u); r6 = rc_rd32_a(r13 + 8u); { uint32_t _pc = rc_rd32_a(r13 + 12u); r13 += 16u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); rc_set_pc_bx(ctx, _pc); return; }
 L_127B74:
   (void)rc_sub_f(&cpsr, r3, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_127B80;
+  if ((r3) != (1u)) goto L_127B80;
   r3 = rc_rd32(r0 + 0u);
   r3 = rc_rd8(r3 + 0u);
   { uint32_t _c = (r3 >> 8) & 1u; r4 = r3 << 24; cpsr = rc_set_nzc(cpsr, r4, _c); }
@@ -23916,7 +23844,7 @@ L_127B8E:
 L_127BE4:
   r5 = r5 >> 30;
   (void)rc_sub_f(&cpsr, r5, 3u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_127C18;
+  if ((r5) != (3u)) goto L_127C18;
   r4 = r2 + 1u;
   rc_wr32(r0 + 0u, r4);
   r4 = rc_rd8(r2 + 0u);
@@ -23969,7 +23897,7 @@ void fn_127C3C(ArmCtx *ctx) {
   r0 = rc_rd32_a(r13 + 4u);
   if (r1 == 0u) goto L_127C52;
   (void)rc_sub_f(&cpsr, r1, 2u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_127C54;
+  if ((r1) != (2u)) goto L_127C54;
   r1 = r0 >> 31;
   r0 = rc_add_f(&cpsr, r1, r0, 0u);
   { uint32_t _c = (r0 >> 0) & 1u; r0 = (uint32_t)((int32_t)r0 >> 1); cpsr = rc_set_nzc(cpsr, r0, _c); }
@@ -24007,7 +23935,7 @@ void fn_127C74(ArmCtx *ctx) {
   if (r1 == 36u) goto L_127CB2;
   if (r1 == 45u) goto L_127CB2;
   (void)rc_sub_f(&cpsr, r1, 44u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_127CB2;
+  if ((r1) == (44u)) goto L_127CB2;
   goto L_127CAE;
 L_127CA2:
   if (r0 == 10u) goto L_127CAE;
@@ -24071,7 +23999,7 @@ L_127D10:
   r1 = rc_add_f(&cpsr, r1, 1u, 0u);
 L_127D12:
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_127D10;
+  if ((r0) > (r1)) goto L_127D10;
   r0 = rc_rd8(r4 + 12u);
   { uint32_t _c = (r0 >> 1) & 1u; r0 = r0 << 31; cpsr = rc_set_nzc(cpsr, r0, _c); }
   if (rc_cond(cpsr, 1u)) goto L_127D28;
@@ -24109,7 +24037,7 @@ void fn_127D3C(ArmCtx *ctx) {
   r4 = rc_rd32(r0 + 0u);
   r0 = rc_rd32_a(r13 + 44u);
   (void)rc_sub_f(&cpsr, r0, 3u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_127D4E;
+  if ((r0) == (3u)) goto L_127D4E;
   r0 = rc_rd32_a(r13 + 44u);
   goto L_127D5C;
 L_127D4E:
@@ -24122,7 +24050,7 @@ L_127D4E:
   rc_wr32_a(r13 + 44u, r0);
 L_127D5C:
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_127DD8;
+  if ((r0) == (0u)) goto L_127DD8;
   r7 = 0u; cpsr = rc_set_nz(cpsr, r7);
   goto L_127DCE;
 L_127D64:
@@ -24162,7 +24090,7 @@ L_127D8E:
   { uint32_t _c = (r1 >> 0) & 1u; r2 = (uint32_t)((int32_t)r1 >> 1); cpsr = rc_set_nzc(cpsr, r2, _c); }
 L_127DB0:
   (void)rc_sub_f(&cpsr, r2, 0u, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_127DCC;
+  if ((int32_t)(r2) <= (int32_t)(0u)) goto L_127DCC;
   r1 = rc_rd32_a(r13 + 0u);
   goto L_127DC8;
 L_127DB8:
@@ -24182,7 +24110,7 @@ L_127DCE:
   r0 = rc_rd32(r5 + 0u);
   r14 = (base + 0x127DD4u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_139004(ctx); if (!rc_finish_call(ctx, base + 0x127DD4u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r12=ctx->r[12]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r0, r7, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_127D64;
+  if ((r0) > (r7)) goto L_127D64;
 L_127DD8:
   r0 = rc_rd32_a(base + 0x127E84u);
   r0 = rc_rd32(r0 + 0u);
@@ -24249,7 +24177,7 @@ L_127E46:
   r2 = r2 - r0;
   r0 = rc_rd32_a(r13 + 48u);
   (void)rc_sub_f(&cpsr, r0, 1u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_127E64;
+  if ((r0) != (1u)) goto L_127E64;
   r0 = r2 >> 31;
   r0 = rc_add_f(&cpsr, r0, r2, 0u);
   { uint32_t _c = (r0 >> 0) & 1u; r2 = (uint32_t)((int32_t)r0 >> 1); cpsr = rc_set_nzc(cpsr, r2, _c); }
@@ -24323,7 +24251,7 @@ void fn_127EC8(ArmCtx *ctx) {
   r0 = r0 - 1u;
   if (r7 == 0u) goto L_127EE8;
   (void)rc_sub_f(&cpsr, r0, r3, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_127EE8;
+  if ((int32_t)(r0) < (int32_t)(r3)) goto L_127EE8;
   r0 = rc_rd32_a(r13 + 8u);
   goto L_127EEA;
 L_127EE8:
@@ -24427,9 +24355,9 @@ L_127F9A:
 L_127FA2:
   r1 = rc_rd32(r0 + 0u);
   (void)rc_sub_f(&cpsr, r1, 10u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_127FAE;
+  if ((r1) == (10u)) goto L_127FAE;
   (void)rc_sub_f(&cpsr, r1, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_127F9A;
+  if ((r1) != (0u)) goto L_127F9A;
   goto L_128042;
 L_127FAE:
   r0 = rc_rd32(r4 + 0u);
@@ -24591,7 +24519,7 @@ L_1280E0:
   r1 = rc_rd32(r6 + 4u);
   r0 = rc_rd32_a(r13 + 4u);
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1281C6;
+  if ((r1) == (r0)) goto L_1281C6;
   r2 = rc_rd32_a(r13 + 20u);
   { uint32_t _c = (r2 >> 4) & 1u; r2 = r2 << 28; cpsr = rc_set_nzc(cpsr, r2, _c); }
   if (rc_cond(cpsr, 5u)) goto L_128124;
@@ -24600,14 +24528,14 @@ L_1280E0:
   r2 = rc_rd32(r5 + 4u);
   r1 = r1 + 1u;
   (void)rc_sub_f(&cpsr, r2, r1, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_128108;
+  if ((r2) < (r1)) goto L_128108;
   r0 = r1;
   goto L_128100;
 L_1280FE:
   r0 = rc_add_f(&cpsr, r0, 1u, 0u);
 L_128100:
   (void)rc_sub_f(&cpsr, r2, r0, 0u);
-  if (rc_cond(cpsr, 8u)) goto L_1280FE;
+  if ((r2) > (r0)) goto L_1280FE;
   rc_wr32(r5 + 4u, r1);
   goto L_1281C6;
 L_128108:
@@ -24778,7 +24706,7 @@ L_128256:
 L_12825A:
   r0 = rc_rd32(r4 + 12u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_128266;
+  if ((int32_t)(r0) > (int32_t)(0u)) goto L_128266;
   r0 = 0u;
   r0 = ~r0; cpsr = rc_set_nz(cpsr, r0);
   goto L_12827A;
@@ -24909,7 +24837,7 @@ L_128346:
   r1 = rc_rd32_a(base + 0x1283F8u);
   r0 = rc_rd32_a(r13 + 16u);
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_128396;
+  if ((r0) == (r1)) goto L_128396;
   r0 = rc_rd32_a(base + 0x1283F4u);
   r0 = rc_rd32(r0 + 0u);
   r0 = rc_rd32(r0 + 0u);
@@ -24935,7 +24863,7 @@ L_128396:
   r14 = (base + 0x1283A2u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_1290C2(ctx); if (!rc_finish_call(ctx, base + 0x1283A2u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   r1 = rc_rd32(r4 + 4u);
   (void)rc_sub_f(&cpsr, r1, 10u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1283B2;
+  if ((r1) != (10u)) goto L_1283B2;
   r1 = 1u; cpsr = rc_set_nz(cpsr, r1);
   rc_wr8(r4 + 28u, (uint8_t)r1);
   r1 = rc_rd16(r4 + 48u);
@@ -25198,10 +25126,10 @@ L_1285D4:
   r0 = 1u;
   r0 = r0 << 12;
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1285EC;
+  if ((r1) != (r0)) goto L_1285EC;
   r2 = rc_rd32(r4 + 36u);
   (void)rc_sub_f(&cpsr, r2, r0, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1285EC;
+  if ((r2) != (r0)) goto L_1285EC;
   r2 = rc_rd32_a(r13 + 16u);
   r1 = rc_rd32_a(r13 + 20u);
   r0 = rc_rd32_a(r13 + 24u);
@@ -25368,10 +25296,10 @@ L_12872E:
   r0 = 1u;
   r0 = r0 << 12;
   (void)rc_sub_f(&cpsr, r1, r0, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_12874C;
+  if ((r1) != (r0)) goto L_12874C;
   r2 = rc_rd32(r5 + 36u);
   (void)rc_sub_f(&cpsr, r2, r0, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_12874C;
+  if ((r2) != (r0)) goto L_12874C;
   r2 = rc_rd32_a(r13 + 16u);
   r1 = rc_rd32_a(r13 + 20u);
   r0 = rc_rd32_a(r13 + 24u);
@@ -25641,7 +25569,7 @@ L_12895C:
   if ((int32_t)r3 < (int32_t)r6) goto L_128996;
   r6 = rc_rd32(r5 + 0u);
   (void)rc_sub_f(&cpsr, r3, r6, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_1289D2;
+  if ((int32_t)(r3) < (int32_t)(r6)) goto L_1289D2;
   goto L_128996;
 L_12896C:
   r6 = rc_rd32(r2 + 0u);
@@ -25668,7 +25596,7 @@ L_128996:
   r3 = rc_rd16(r1 + 0u);
   r6 = rc_rd32(r0 + 0u);
   (void)rc_sub_f(&cpsr, r3, r6, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_12896C;
+  if ((int32_t)(r3) < (int32_t)(r6)) goto L_12896C;
   goto L_1289CA;
 L_1289A0:
   r6 = rc_rd32(r2 + 0u);
@@ -25861,7 +25789,7 @@ L_128AFA:
   r1 = rc_rd32(r1 + 68u);
   if (r1 == 0u) goto L_128B12;
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_128B28;
+  if ((r0) == (0u)) goto L_128B28;
   r0 = rc_rd32(r1 + 40u);
   r0 = rc_rd32(r0 + 44u);
   goto L_128B1C;
@@ -25874,7 +25802,7 @@ L_128B1C:
   r0 = r0 + 64u;
   r0 = rc_rd8(r0 + 0u);
   (void)rc_sub_f(&cpsr, r0, 22u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_128B28;
+  if ((r0) != (22u)) goto L_128B28;
   r0 = 1u; cpsr = rc_set_nz(cpsr, r0);
   goto L_128B2A;
 L_128B28:
@@ -25916,7 +25844,7 @@ L_128B46:
   rc_wr16(r3 + 38u, (uint16_t)r1);
   r0 = rc_rd32_a(r13 + 128u);
   (void)rc_sub_f(&cpsr, r6, r0, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_128BA8;
+  if ((int32_t)(r6) > (int32_t)(r0)) goto L_128BA8;
   r0 = rc_rd32_a(r13 + 156u);
   r3 = rc_rd32_a(r13 + 128u);
   r7 = 40u;
@@ -25927,10 +25855,10 @@ L_128B46:
   r7 = (uint32_t)rc_rds16((r3 + r7));
   r3 = r6 + r7;
   (void)rc_sub_f(&cpsr, r2, r3, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_128BA8;
+  if ((int32_t)(r2) > (int32_t)(r3)) goto L_128BA8;
   r2 = rc_rd32_a(r13 + 124u);
   (void)rc_sub_f(&cpsr, r1, r2, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_128BA8;
+  if ((int32_t)(r1) > (int32_t)(r2)) goto L_128BA8;
   r0 = rc_rd32(r0 + 36u);
   r2 = rc_rd32_a(r13 + 124u);
   r3 = r13 + 64u;
@@ -25939,7 +25867,7 @@ L_128B46:
   r2 = (uint32_t)rc_rds16((r3 + r2));
   r2 = r1 + r2;
   (void)rc_sub_f(&cpsr, r0, r2, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_128BAC;
+  if ((int32_t)(r0) <= (int32_t)(r2)) goto L_128BAC;
 L_128BA8:
   r0 = 1u; cpsr = rc_set_nz(cpsr, r0);
   goto L_128BAE;
@@ -26044,11 +25972,11 @@ L_128C60:
   r4 = rc_add_f(&cpsr, r4, 8u, 0u);
 L_128C62:
   (void)rc_sub_f(&cpsr, r4, r5, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_128C5C;
+  if ((r4) == (r5)) goto L_128C5C;
   r0 = 6u;
   r0 = (uint32_t)rc_rds16((r4 + r0));
   (void)rc_sub_f(&cpsr, r0, r7, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_128C60;
+  if ((int32_t)(r0) < (int32_t)(r7)) goto L_128C60;
 L_128C6E:
   goto L_128F4E;
 L_128C70:
@@ -26058,7 +25986,7 @@ L_128C70:
   r1 = rc_rd32_a(r13 + 64u);
   r0 = (uint32_t)rc_rds16((r4 + r0));
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 12u)) goto L_128D76;
+  if ((int32_t)(r0) > (int32_t)(r1)) goto L_128D76;
 L_128C80:
   r0 = rc_rd32_a(base + 0x128E80u);
   r6 = 15u;
@@ -26069,7 +25997,7 @@ L_128C80:
   rc_wr32(r0 + 40u, r1);
   r0 = rc_rd32_a(r13 + 96u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_128D4E;
+  if ((r0) == (0u)) goto L_128D4E;
   r1 = 0u; cpsr = rc_set_nz(cpsr, r1);
   r0 = r4;
   goto L_128C9E;
@@ -26158,7 +26086,7 @@ L_128D3E:
   r0 = r1;
 L_128D48:
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_128CD2;
+  if ((r0) == (0u)) goto L_128CD2;
   goto L_128D94;
 L_128D4E:
   r1 = r13 + 80u;
@@ -26399,7 +26327,7 @@ L_128F4C:
   r14 = (base + 0x128F4Eu) | 1u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); arm_call(ctx, r3); if (ctx->halted) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r4=ctx->r[4]; r5=ctx->r[5]; r6=ctx->r[6]; r7=ctx->r[7]; r12=ctx->r[12]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
 L_128F4E:
   (void)rc_sub_f(&cpsr, r4, r5, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_128F54;
+  if ((r4) == (r5)) goto L_128F54;
   goto L_128C70;
 L_128F54:
   r1 = 0u;
@@ -26721,7 +26649,7 @@ void fn_129190(ArmCtx *ctx) {
   r0 = r4;
   r14 = (base + 0x1291BEu) | 1u; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[7]=r7; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); arm_call(ctx, r7); if (ctx->halted) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r4=ctx->r[4]; r5=ctx->r[5]; r6=ctx->r[6]; r7=ctx->r[7]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1291EA;
+  if ((r0) != (0u)) goto L_1291EA;
   r4 = r6;
   goto L_1291D6;
 L_1291C6:
@@ -26797,7 +26725,7 @@ L_129226:
   rc_wr16(r4 + 0u, (uint16_t)r0);
   r0 = rc_rd32_a(r13 + 8u);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1292CE;
+  if ((r0) == (0u)) goto L_1292CE;
   goto L_1292C6;
 L_12926C:
   r0 = r7 << 2;
@@ -26826,7 +26754,7 @@ L_12926C:
   r1 = r1 + 4u;
   r0 = r1 + 2u;
   (void)rc_sub_f(&cpsr, r0, r5, 0u);
-  if (rc_cond(cpsr, 9u)) goto L_1292AE;
+  if ((r0) <= (r5)) goto L_1292AE;
   r0 = 0u; cpsr = rc_set_nz(cpsr, r0);
   goto L_1292C2;
 L_1292AE:
@@ -26864,7 +26792,7 @@ void fn_1292D4(ArmCtx *ctx) {
   r0 = r4;
   r14 = (base + 0x1292E8u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[4]=r4; ctx->r[5]=r5; ctx->r[6]=r6; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_134DC8(ctx); if (!rc_finish_call(ctx, base + 0x1292E8u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r4=ctx->r[4]; r5=ctx->r[5]; r6=ctx->r[6]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1292F2;
+  if ((r0) == (0u)) goto L_1292F2;
   r0 = 0u; cpsr = rc_set_nz(cpsr, r0);
   rc_wr32(r4 + 84u, r0);
   goto L_129304;
@@ -26949,7 +26877,7 @@ L_12937E:
   r2 = rc_rd32_a(r13 + 8u);
   r1 = (uint32_t)rc_rds8((r0 + r1));
   (void)rc_sub_f(&cpsr, r1, r2, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_129418;
+  if ((r1) != (r2)) goto L_129418;
   r1 = rc_rd32_a(r13 + 12u);
   goto L_129414;
 L_129394:
@@ -27019,7 +26947,7 @@ L_129418:
   r0 = rc_add_f(&cpsr, r0, 52u, 0u);
 L_12941A:
   (void)rc_sub_f(&cpsr, r0, r4, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_12937E;
+  if ((r0) < (r4)) goto L_12937E;
   r1 = rc_rd32_a(r13 + 12u);
   goto L_1294BC;
 L_129422:
@@ -27035,7 +26963,7 @@ L_129422:
   r2 = rc_rd32(r1 + 32u);
   r0 = rc_rd32_a(r13 + 0u);
   (void)rc_sub_f(&cpsr, r2, r0, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_1294BA;
+  if ((int32_t)(r2) >= (int32_t)(r0)) goto L_1294BA;
   r2 = rc_rd32_a(r13 + 12u);
   goto L_1294B6;
 L_129446:
@@ -27069,14 +26997,14 @@ L_12947A:
   r3 = r7 << 1;
   r3 = r3 + r7;
   (void)rc_sub_f(&cpsr, r0, r3, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_1294C6;
+  if ((int32_t)(r0) < (int32_t)(r3)) goto L_1294C6;
   r0 = rc_rd32_a(r13 + 12u);
   r7 = 0u; cpsr = rc_set_nz(cpsr, r7);
   goto L_1294B0;
 L_12949A:
   r3 = rc_rd32(r0 + 20u);
   (void)rc_sub_f(&cpsr, r3, r2, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_1294A6;
+  if ((r3) != (r2)) goto L_1294A6;
   rc_wr32(r0 + 20u, r7);
   rc_wr32(r0 + 24u, r5);
   goto L_1294AE;
@@ -27096,7 +27024,7 @@ L_1294BA:
   r1 = rc_add_f(&cpsr, r1, 52u, 0u);
 L_1294BC:
   (void)rc_sub_f(&cpsr, r1, r4, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_129422;
+  if ((r1) < (r4)) goto L_129422;
   r1 = rc_rd32_a(r13 + 12u);
   r3 = 0u; cpsr = rc_set_nz(cpsr, r3);
   goto L_129500;
@@ -27117,11 +27045,11 @@ L_1294CE:
   r2 = rc_rd32(r0 + 32u);
   r5 = rc_rd32_a(r13 + 0u);
   (void)rc_sub_f(&cpsr, r2, r5, 0u);
-  if (rc_cond(cpsr, 11u)) goto L_1294F2;
+  if ((int32_t)(r2) < (int32_t)(r5)) goto L_1294F2;
   r5 = rc_rd32(r1 + 32u);
   r2 = r2 << 2;
   (void)rc_sub_f(&cpsr, r5, r2, 0u);
-  if (rc_cond(cpsr, 10u)) goto L_1294F8;
+  if ((int32_t)(r5) >= (int32_t)(r2)) goto L_1294F8;
 L_1294F2:
   r0 = rc_rd32(r0 + 20u);
   rc_wr32(r1 + 24u, r0);
@@ -27181,7 +27109,7 @@ L_129548:
   r1 = rc_rd32_a(r13 + 16u);
   r14 = (base + 0x129554u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_13846C(ctx); if (!rc_finish_call(ctx, base + 0x129554u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r12=ctx->r[12]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r0, 16u, 0u);
-  if (rc_cond(cpsr, 13u)) goto L_129562;
+  if ((int32_t)(r0) <= (int32_t)(16u)) goto L_129562;
   r1 = rc_rd32_a(r13 + 16u);
   r0 = 16u;
   r14 = (base + 0x129560u) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[12]=r12; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_1384C8(ctx); if (!rc_finish_call(ctx, base + 0x129560u, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r12=ctx->r[12]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
@@ -27311,7 +27239,7 @@ L_12964E:
 L_129650:
   r0 = rc_rd32_a(r13 + 20u);
   (void)rc_sub_f(&cpsr, r4, r0, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_129568;
+  if ((r4) < (r0)) goto L_129568;
   r1 = rc_rd32_a(r13 + 32u);
   r0 = rc_rd32_a(r13 + 32u);
   r3 = 48u;
@@ -27335,7 +27263,7 @@ L_12967A:
 L_12967C:
   r1 = rc_rd32_a(r13 + 8u);
   (void)rc_sub_f(&cpsr, r2, r1, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_12966A;
+  if ((r2) < (r1)) goto L_12966A;
   goto L_129726;
 L_129684:
   r2 = rc_rd32(r0 + 40u);
@@ -27355,10 +27283,10 @@ L_12969A:
   r4 = rc_rd32(r2 + 24u);
   r1 = 0u;
   (void)rc_sub_f(&cpsr, r4, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1296AA;
+  if ((r4) == (0u)) goto L_1296AA;
   r3 = rc_rd32(r4 + 12u);
   (void)rc_sub_f(&cpsr, r3, r0, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1296AA;
+  if ((r3) == (r0)) goto L_1296AA;
   r1 = 1u; cpsr = rc_set_nz(cpsr, r1);
 L_1296AA:
   r3 = rc_rd32(r2 + 20u);
@@ -27396,7 +27324,7 @@ L_1296E6:
 L_1296E8:
   r3 = r12;
   (void)rc_sub_f(&cpsr, r3, 0u, 0u);
-  if (rc_cond(cpsr, 0u)) goto L_1296FC;
+  if ((r3) == (0u)) goto L_1296FC;
   rc_wr32(r0 + 28u, r1);
   r3 = rc_rd8(r1 + 12u);
   r4 = 2u;
@@ -27411,7 +27339,7 @@ L_1296FE:
   r2 = rc_rd32(r2 + 16u);
   r1 = rc_rd32(r0 + 40u);
   (void)rc_sub_f(&cpsr, r1, r2, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_12968A;
+  if ((r1) != (r2)) goto L_12968A;
   r1 = 0u;
   (void)rc_sub_f(&cpsr, r5, 0u, 0u);
   rc_wr8(r0 + 12u, (uint8_t)r1);
@@ -27430,7 +27358,7 @@ L_129724:
 L_129726:
   r1 = rc_rd32_a(r13 + 8u);
   (void)rc_sub_f(&cpsr, r0, r1, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_129684;
+  if ((r0) < (r1)) goto L_129684;
 L_12972C:
   r0 = rc_rd32_a(r13 + 28u);
   r13 += 44u;
@@ -27457,7 +27385,7 @@ void fn_129738(ArmCtx *ctx) {
   r0 = r6;
   r14 = (base + 0x12975Au) | 1u; cpsr = (cpsr & ~CPSR_T) | CPSR_T; do { ctx->r[0]=r0; ctx->r[1]=r1; ctx->r[2]=r2; ctx->r[3]=r3; ctx->r[13]=r13; ctx->r[14]=r14; ctx->cpsr=cpsr; } while (0); fn_136680(ctx); if (!rc_finish_call(ctx, base + 0x12975Au, r13)) return; do { r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; r13=ctx->r[13]; r14=ctx->r[14]; cpsr=ctx->cpsr; } while (0);
   (void)rc_sub_f(&cpsr, r0, 0u, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_12979A;
+  if ((r0) != (0u)) goto L_12979A;
   goto L_129794;
 L_129760:
   r0 = rc_rd32(r4 + 40u);
@@ -27486,12 +27414,12 @@ L_12978C:
   r3 = r1;
 L_12978E:
   (void)rc_sub_f(&cpsr, r0, r2, 0u);
-  if (rc_cond(cpsr, 1u)) goto L_129776;
+  if ((r0) != (r2)) goto L_129776;
 L_129792:
   r4 = rc_add_f(&cpsr, r4, 52u, 0u);
 L_129794:
   (void)rc_sub_f(&cpsr, r4, r5, 0u);
-  if (rc_cond(cpsr, 3u)) goto L_129760;
+  if ((r4) < (r5)) goto L_129760;
   r0 = 0u; cpsr = rc_set_nz(cpsr, r0);
 L_12979A:
   if (r0 != 0u) goto L_1297AE;

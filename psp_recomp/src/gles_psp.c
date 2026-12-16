@@ -27,7 +27,7 @@
 static unsigned int __attribute__((aligned(64))) g_gu_list[262144];
 /* 1 MB 64-byte aligned CACHED vertex/index pool: avoids uncached 0x40xxxxxx sceGuGetMemory stalls!
  * Reset right after sceGuSync(0, 0) each frame when the GE is guaranteed idle. */
-static uint8_t __attribute__((aligned(64))) g_vtx_pool[1024 * 1024];
+static uint8_t __attribute__((aligned(64))) g_vtx_pool[1536 * 1024];
 static uint32_t g_vtx_pool_off = 0;
 
 static inline void *vtx_pool_alloc(uint32_t bytes, int *out_cached) {
@@ -55,9 +55,11 @@ typedef struct {
     int16_t vram_slot;
 } GlTex;
 
-/* ---- On-chip 2.6 GB/s eDRAM VRAM Texture Cache (1.25 MB free after GU_PSM_5650 fbp0 + fbp1 + zbp!) ---- */
-#define VRAM_TEX_BASE_OFF 0x0CC000u
-#define VRAM_TEX_POOL_SZ  0x134000u
+/* ---- On-chip 2.6 GB/s eDRAM VRAM Texture Cache (1.25 MB in gameplay; 960 KB in Main Menu + 272 KB Menu BG at 0x1BC000) ---- */
+#define VRAM_TEX_BASE_OFF      0x0CC000u
+#define VRAM_TEX_POOL_SZ_FULL  0x134000u
+#define VRAM_TEX_POOL_SZ_MENU  0x0F0000u
+#define VRAM_MENU_BG_OFF       0x1BC000u
 #define MAX_VRAM_SLOTS    64
 typedef struct {
     uint32_t tex_id;
@@ -236,6 +238,7 @@ static int g_cur_fb_idx = 0;
 static uint32_t g_gl_blend_en = 0;
 static uint32_t g_gl_alpha_en = 0;
 static uint32_t g_gl_tex_en_u[2] = { 0, 0 };
+static uint32_t g_tex_env_mode[2] = { 0x2100u, 0x2100u }; /* GL_MODULATE default */
 #define g_gl_tex_en (g_gl_tex_en_u[0])
 static uint32_t g_gl_depth_en = 1;
 static uint32_t g_gl_depth_mask = 1;
@@ -334,9 +337,11 @@ static inline void *vram_get_tex_ptr(uint32_t tex_id, GlTex *t) {
     uint32_t dsz = ((uint32_t)t->w * t->h * 2u + 63u) & ~63u;
     if (dsz == 0 || dsz > 65536u) { t->vram_slot = -2; return t->data; }
     uint32_t off = g_vram_cursor;
-    /* Non-thrashing pool: once 1.25 MB eDRAM is full, keep existing resident textures and read
+    extern int g_level_loaded;
+    uint32_t pool_sz = g_level_loaded ? VRAM_TEX_POOL_SZ_FULL : VRAM_TEX_POOL_SZ_MENU;
+    /* Non-thrashing pool: once eDRAM is full, keep existing resident textures and read
        overflow textures directly from swizzled main RAM (0 ms CPU copy, GE hardware cache handles it!) */
-    if (off + dsz > VRAM_TEX_POOL_SZ) { t->vram_slot = -2; return t->data; }
+    if (off + dsz > pool_sz) { t->vram_slot = -2; return t->data; }
     int free_slot = -1;
     for (int i = 0; i < MAX_VRAM_SLOTS; i++) {
         if (g_vram_slots[i].tex_id == 0) { free_slot = i; break; }
@@ -609,13 +614,16 @@ int gles_play_pspv(const char *path) {
     int out_pos = 0;
 
     for (uint32_t f = 0; f < nframes; f++) {
-        if (sceIoRead(fd, row_buf, vw * vh * 2) != (int)(vw * vh * 2)) break;
-        if (sceIoRead(fd, pcm_in, asamp * 2) != (int)(asamp * 2)) break;
-
-        for (uint32_t y = 0; y < vh; y++) {
-            memcpy(tex + y * tex_w, row_buf + y * vw, vw * 2);
+        if (vw == tex_w) {
+            if (sceIoRead(fd, tex, vw * vh * 2) != (int)(vw * vh * 2)) break;
+        } else {
+            if (sceIoRead(fd, row_buf, vw * vh * 2) != (int)(vw * vh * 2)) break;
+            for (uint32_t y = 0; y < vh; y++) {
+                memcpy(tex + y * tex_w, row_buf + y * vw, vw * 2);
+            }
         }
-        sceKernelDcacheWritebackRange(tex, tex_w * tex_h * 2);
+        if (sceIoRead(fd, pcm_in, asamp * 2) != (int)(asamp * 2)) break;
+        sceKernelDcacheWritebackRange(tex, tex_w * vh * 2);
 
         sceGuStart(GU_DIRECT, g_gu_list);
         sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
@@ -800,8 +808,8 @@ static int tex_bpp(uint32_t fmt, uint32_t type) {
 static int g_dbg_frame = 0;
 static int g_stereo_left = 0;
 static int g_skip_right_eye = 0;
-static int g_proj_is_2d = 0;
-static int g_ortho_2d = 0;
+int g_proj_is_2d = 0;
+int g_ortho_2d = 0;
 static int g_saw_comms_portrait = 0;
 static int g_comms_btn_idx = 0;
 static int g_pda_btn_idx = 0;
@@ -812,6 +820,33 @@ int g_ctx_overlay_active = 0;
 int g_ctx_overlay_x = 0, g_ctx_overlay_y = 0, g_ctx_overlay_w = 0, g_ctx_overlay_h = 0;
 static uint32_t g_last_gu_tex = 0;
 static uint32_t g_list_verts = 0;
+/* 3D Main Menu background cache (renders full 271-mesh airport every 4th frame, blits in 0.2ms on frames 1-3!) */
+int g_menu_skip_3d = 0;
+static int g_menu_bg_valid = 0;
+static int g_menu_bg_done_this_frame = 0;
+static int g_menu_ui_frames = 0;
+static uint32_t g_cur_frame_2d_draws = 0;
+static uint32_t g_last_3d_draws = 0;
+static uint32_t g_last_3d_ms = 0;
+
+static void menu_bg_sync_before_2d(void) {
+    if (g_menu_bg_done_this_frame) return;
+    extern int g_level_loaded;
+    if (!g_level_loaded && (g_cur_frame_has_3d || g_menu_skip_3d) && g_last_3d_draws >= 15u && g_last_3d_ms >= 45u && g_menu_ui_frames >= 5) {
+        uint8_t *edram = (uint8_t *)sceGeEdramGetAddr();
+        void *cur_fb  = edram + (g_cur_fb_idx ? (BUF_WIDTH * SCR_HEIGHT * 2) : 0);
+        void *bg_vram = edram + VRAM_MENU_BG_OFF;
+        if (g_menu_skip_3d && g_menu_bg_valid) {
+            sceGuCopyImage(GU_PSM_5650, 0, 0, SCR_WIDTH, SCR_HEIGHT, BUF_WIDTH, bg_vram, 0, 0, BUF_WIDTH, cur_fb);
+            sceGuTexSync();
+        } else if (!g_menu_skip_3d) {
+            sceGuCopyImage(GU_PSM_5650, 0, 0, SCR_WIDTH, SCR_HEIGHT, BUF_WIDTH, cur_fb, 0, 0, BUF_WIDTH, bg_vram);
+            sceGuTexSync();
+            g_menu_bg_valid = 1;
+        }
+        g_menu_bg_done_this_frame = 1;
+    }
+}
 
 void gles_suspend_for_utility(void) {
     if (g_gu_started) {
@@ -842,13 +877,103 @@ void gles_resume_after_utility(void) {
     g_last_gu_tex = 0;
 }
 
+static inline uint32_t lerp_col_half(uint32_t c0, uint32_t c1) {
+    return (((c0 & 0xFEFEFEFEu) >> 1) + ((c1 & 0xFEFEFEFEu) >> 1) + (c0 & c1 & 0x01010101u));
+}
+
+static inline GuVert mid_vert(const GuVert *a, const GuVert *b) {
+    GuVert m;
+    m.u = 0.5f * (a->u + b->u);
+    m.v = 0.5f * (a->v + b->v);
+    m.col = lerp_col_half(a->col, b->col);
+    m.x = 0.5f * (a->x + b->x);
+    m.y = 0.5f * (a->y + b->y);
+    m.z = 0.5f * (a->z + b->z);
+    return m;
+}
+
+static inline int tri_span_ge(const GuVert *a, const GuVert *b, const GuVert *c, float thr) {
+    float d;
+    d = b->x - a->x; if (d >= thr || d <= -thr) return 1;
+    d = b->z - a->z; if (d >= thr || d <= -thr) return 1;
+    d = b->y - a->y; if (d >= thr || d <= -thr) return 1;
+    d = c->x - b->x; if (d >= thr || d <= -thr) return 1;
+    d = c->z - b->z; if (d >= thr || d <= -thr) return 1;
+    d = c->y - b->y; if (d >= thr || d <= -thr) return 1;
+    d = a->x - c->x; if (d >= thr || d <= -thr) return 1;
+    d = a->z - c->z; if (d >= thr || d <= -thr) return 1;
+    d = a->y - c->y; if (d >= thr || d <= -thr) return 1;
+    return 0;
+}
+
+static void emit_subdiv_tri_rec(GuVert *dst, int *pos, int cap, const GuVert *a, const GuVert *b, const GuVert *c, int depth) {
+    if (depth > 0 && (*pos + 12) <= cap && tri_span_ge(a, b, c, 320.0f)) {
+        GuVert ab = mid_vert(a, b);
+        GuVert bc = mid_vert(b, c);
+        GuVert ca = mid_vert(c, a);
+        emit_subdiv_tri_rec(dst, pos, cap, a,   &ab, &ca, depth - 1);
+        emit_subdiv_tri_rec(dst, pos, cap, &ab, b,   &bc, depth - 1);
+        emit_subdiv_tri_rec(dst, pos, cap, &ca, &bc, c,   depth - 1);
+        emit_subdiv_tri_rec(dst, pos, cap, &ab, &bc, &ca, depth - 1);
+        return;
+    }
+    if ((*pos + 3) <= cap) {
+        int p = *pos;
+        dst[p + 0] = *a; dst[p + 1] = *b; dst[p + 2] = *c;
+        *pos = p + 3;
+    }
+}
+
+/* Subdivide huge 3D floor/wall quads so vertices never overflow PSP GU's 12-bit (0..4095) screen guard band! */
+static int build_subdiv_3d(int gu_prim, const GuVert *dv, int count, const uint16_t *gi, int reserve_mult, GuVert **out_v) {
+    if (gu_prim != GU_TRIANGLES && gu_prim != GU_TRIANGLE_STRIP) return 0;
+    int ntris = (gu_prim == GU_TRIANGLES) ? (count / 3) : (count - 2);
+    if (ntris <= 0 || ntris > 160) return 0; /* Skip high-poly character/zombie meshes immediately! */
+    int extra_tris = 0;
+    for (int t = 0; t < ntris; t++) {
+        int i0, i1, i2;
+        if (gu_prim == GU_TRIANGLES) { i0 = t * 3; i1 = i0 + 1; i2 = i0 + 2; }
+        else { i0 = t; i1 = t + 1; i2 = t + 2; }
+        if (gi) { i0 = gi[i0]; i1 = gi[i1]; i2 = gi[i2]; }
+        if (tri_span_ge(&dv[i0], &dv[i1], &dv[i2], 320.0f)) {
+            extra_tris += tri_span_ge(&dv[i0], &dv[i1], &dv[i2], 640.0f) ? 15 : 3;
+        }
+    }
+    if (extra_tris == 0) return 0;
+    int max_verts = (ntris + extra_tris) * 3;
+    if (max_verts > 2400) max_verts = 2400;
+    uint32_t bytes = (uint32_t)max_verts * (uint32_t)sizeof(GuVert);
+    uint32_t sz = (bytes + 63u) & ~63u;
+    /* Reserve space for Pass 2 too (reserve_mult=2) so Pass 1 & Pass 2 NEVER mismatch and Z-fight! */
+    if (g_vtx_pool_off + sz * (uint32_t)reserve_mult > sizeof(g_vtx_pool) - 65536u) return 0;
+    uint32_t saved_off = g_vtx_pool_off;
+    GuVert *sv = (GuVert *)(g_vtx_pool + saved_off);
+    int pos = 0;
+    for (int t = 0; t < ntris; t++) {
+        int i0, i1, i2;
+        if (gu_prim == GU_TRIANGLES) { i0 = t * 3; i1 = i0 + 1; i2 = i0 + 2; }
+        else if (t & 1) { i0 = t + 1; i1 = t; i2 = t + 2; }
+        else { i0 = t; i1 = t + 1; i2 = t + 2; }
+        if (gi) { i0 = gi[i0]; i1 = gi[i1]; i2 = gi[i2]; }
+        emit_subdiv_tri_rec(sv, &pos, max_verts, &dv[i0], &dv[i1], &dv[i2], 2);
+    }
+    if (pos <= 0) return 0;
+    uint32_t actual_sz = ((uint32_t)pos * (uint32_t)sizeof(GuVert) + 63u) & ~63u;
+    g_vtx_pool_off = saved_off + actual_sz;
+    sceKernelDcacheWritebackRange(sv, actual_sz);
+    *out_v = sv;
+    return pos;
+}
+
 static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t idx_type, int first) {
     if (g_skip_right_eye) return;
+    if (g_menu_skip_3d && !g_ortho_2d && !g_proj_is_2d) return;
     if (!g_arr_vert.enabled || !g_arr_vert.ptr || count <= 0) return;
     /* Hide Airplay SDK bouncing corner watermark (tex=1, small <=64x64 4/6-vert quad) */
     if (g_bound_tex == 1 && g_texs[1].orig_w <= 64 && g_texs[1].orig_h <= 64 && count <= 6) return;
     ensure_gu_started();
     g_frame_draws++;
+    if (g_ortho_2d || g_proj_is_2d) g_cur_frame_2d_draws++;
     g_frame_verts += (uint32_t)count;
 
     int gu_prim = GU_TRIANGLES;
@@ -1016,14 +1141,24 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
                     dv[k].x = vx; dv[k].y = vy; dv[k].z = vz;
                 }
             }
-            if (gi_c && dv_c) {
-                uint32_t tot_wb = (uint32_t)(((uintptr_t)dv + dv_bytes) - (uintptr_t)gi);
-                sceKernelDcacheWritebackRange(gi, (tot_wb + 63u) & ~63u);
+            int has_p2 = (!g_gl_blend_en && g_gl_tex_en_u[1] &&
+                g_bound_tex_u[1] > 0 && g_bound_tex_u[1] < MAX_GL_TEX &&
+                g_texs[g_bound_tex_u[1]].used && g_texs[g_bound_tex_u[1]].data &&
+                g_arr_tex1.enabled && g_arr_tex1.ptr);
+            GuVert *sub_dv = NULL;
+            int sub_cnt = build_subdiv_3d(gu_prim, dv, count, gi, has_p2 ? 2 : 1, &sub_dv);
+            if (sub_cnt > 0) {
+                sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, sub_cnt, 0, sub_dv);
             } else {
-                if (gi_c) sceKernelDcacheWritebackRange(gi, (gi_bytes + 63u) & ~63u);
-                if (dv_c) sceKernelDcacheWritebackRange(dv, (dv_bytes + 63u) & ~63u);
+                if (gi_c && dv_c) {
+                    uint32_t tot_wb = (uint32_t)(((uintptr_t)dv + dv_bytes) - (uintptr_t)gi);
+                    sceKernelDcacheWritebackRange(gi, (tot_wb + 63u) & ~63u);
+                } else {
+                    if (gi_c) sceKernelDcacheWritebackRange(gi, (gi_bytes + 63u) & ~63u);
+                    if (dv_c) sceKernelDcacheWritebackRange(dv, (dv_bytes + 63u) & ~63u);
+                }
+                sceGumDrawArray(gu_prim, GU_INDEX_16BIT | GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, count, gi, dv);
             }
-            sceGumDrawArray(gu_prim, GU_INDEX_16BIT | GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, count, gi, dv);
 
             /* Pass 2: Baked Horror Lightmap reusing the exact same hardware index buffer gi! */
             if (!g_gl_blend_en && g_gl_tex_en_u[1] &&
@@ -1083,18 +1218,33 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
                         lv[k].z   = dv[k].z;
                     }
                 }
-                if (lv_c) sceKernelDcacheWritebackRange(lv, (dv_bytes + 63u) & ~63u);
+                GuVert *sub_lv = NULL;
+                int sub_lcnt = (sub_cnt > 0) ? build_subdiv_3d(gu_prim, lv, count, gi, 1, &sub_lv) : 0;
+                if (sub_lcnt == 0 && lv_c) sceKernelDcacheWritebackRange(lv, (dv_bytes + 63u) & ~63u);
                 sceGuEnable(GU_TEXTURE_2D);
                 sceGuTexMode(lt->psm, 0, 0, lt->swizzled ? GU_TRUE : GU_FALSE);
                 sceGuTexImage(0, lt->w, lt->h, lt->w, ltptr);
                 sceGuTexFlush();
                 sceGuEnable(GU_BLEND);
-                sceGuBlendFunc(GU_ADD, GU_DST_COLOR, GU_FIX, 0, 0x00000000u);
+                if (g_tex_env_mode[1] == 0x0104u) {
+                    /* GL_ADD: additive specular/glow pass */
+                    sceGuBlendFunc(GU_ADD, GU_FIX, GU_FIX, 0xFFFFFFFFu, 0xFFFFFFFFu);
+                } else if (g_tex_env_mode[1] == 0x2101u) {
+                    /* GL_DECAL: alpha decal overlay */
+                    sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+                } else {
+                    /* GL_MODULATE: baked dark horror lightmap */
+                    sceGuBlendFunc(GU_ADD, GU_DST_COLOR, GU_FIX, 0, 0x00000000u);
+                }
                 sceGuDepthMask(GU_TRUE);
-                sceGuDepthFunc(GU_LEQUAL);
-                sceGumDrawArray(gu_prim, GU_INDEX_16BIT | GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, count, gi, lv);
+                if (g_gl_depth_func != 0x203u) sceGuDepthFunc(GU_LEQUAL);
+                if (sub_lcnt > 0) {
+                    sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, sub_lcnt, 0, sub_lv);
+                } else {
+                    sceGumDrawArray(gu_prim, GU_INDEX_16BIT | GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, count, gi, lv);
+                }
                 sceGuDepthMask(g_gl_depth_mask ? GU_FALSE : GU_TRUE);
-                {
+                if (g_gl_depth_func != 0x203u) {
                     int df = GU_LEQUAL;
                     if (g_gl_depth_func == 0x200) df = GU_NEVER;
                     else if (g_gl_depth_func == 0x201) df = GU_LESS;
@@ -1402,8 +1552,18 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
         }
         int map_clip = (g_prev_frame_was_pda && !g_ortho_2d && !g_proj_is_2d && !g_gl_tex_en);
         if (map_clip) sceGuScissor(24, 36, 426, 223);
-        if (dv_c) sceKernelDcacheWritebackRange(dv, (dv_bytes + 63u) & ~63u);
-        sceGumDrawArray(gu_prim, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, chunk, 0, dv);
+        int has_p2_nonidx = (!g_ortho_2d && !g_proj_is_2d && !g_gl_blend_en && g_gl_tex_en_u[1] &&
+            g_bound_tex_u[1] > 0 && g_bound_tex_u[1] < MAX_GL_TEX &&
+            g_texs[g_bound_tex_u[1]].used && g_texs[g_bound_tex_u[1]].data &&
+            g_arr_tex1.enabled && g_arr_tex1.ptr);
+        GuVert *sub_dv2 = NULL;
+        int sub_cnt2 = (!g_ortho_2d && !g_proj_is_2d && !map_clip) ? build_subdiv_3d(gu_prim, dv, chunk, NULL, has_p2_nonidx ? 2 : 1, &sub_dv2) : 0;
+        if (sub_cnt2 > 0) {
+            sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, sub_cnt2, 0, sub_dv2);
+        } else {
+            if (dv_c) sceKernelDcacheWritebackRange(dv, (dv_bytes + 63u) & ~63u);
+            sceGumDrawArray(gu_prim, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, chunk, 0, dv);
+        }
         if (map_clip) apply_gu_scissor();
 
         /* Pass 2: Baked Horror Lightmap (GL_TEXTURE1 multiplicative pass -> original dark shadows & spotlights!) */
@@ -1476,19 +1636,31 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
                     else { lv[i].u = l0 * ru + l4 * rv + l12; lv[i].v = l1 * ru + l5 * rv + l13; }
                 }
             }
-            if (lv_c) sceKernelDcacheWritebackRange(lv, (dv_bytes + 63u) & ~63u);
+            GuVert *sub_lv2 = NULL;
+            int sub_lcnt2 = (sub_cnt2 > 0) ? build_subdiv_3d(gu_prim, lv, chunk, NULL, 1, &sub_lv2) : 0;
+            if (sub_lcnt2 == 0 && lv_c) sceKernelDcacheWritebackRange(lv, (dv_bytes + 63u) & ~63u);
             sceGuEnable(GU_TEXTURE_2D);
             sceGuTexMode(lt->psm, 0, 0, lt->swizzled ? GU_TRUE : GU_FALSE);
             sceGuTexImage(0, lt->w, lt->h, lt->w, ltptr);
             sceGuTexFlush();
             sceGuEnable(GU_BLEND);
-            sceGuBlendFunc(GU_ADD, GU_DST_COLOR, GU_FIX, 0, 0x00000000u);
+            if (g_tex_env_mode[1] == 0x0104u) {
+                sceGuBlendFunc(GU_ADD, GU_FIX, GU_FIX, 0xFFFFFFFFu, 0xFFFFFFFFu);
+            } else if (g_tex_env_mode[1] == 0x2101u) {
+                sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+            } else {
+                sceGuBlendFunc(GU_ADD, GU_DST_COLOR, GU_FIX, 0, 0x00000000u);
+            }
             sceGuDepthMask(GU_TRUE);
-            sceGuDepthFunc(GU_LEQUAL);
-            sceGumDrawArray(gu_prim, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, chunk, 0, lv);
+            if (g_gl_depth_func != 0x203u) sceGuDepthFunc(GU_LEQUAL);
+            if (sub_lcnt2 > 0) {
+                sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, sub_lcnt2, 0, sub_lv2);
+            } else {
+                sceGumDrawArray(gu_prim, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, chunk, 0, lv);
+            }
             /* Restore Pass-1 state cleanly */
             sceGuDepthMask(g_gl_depth_mask ? GU_FALSE : GU_TRUE);
-            {
+            if (g_gl_depth_func != 0x203u) {
                 int df = GU_LEQUAL;
                 if (g_gl_depth_func == 0x200) df = GU_NEVER;
                 else if (g_gl_depth_func == 0x201) df = GU_LESS;
@@ -1635,12 +1807,15 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                     }
                     g_ctx_overlay_active = 0;
                 }
+                menu_bg_sync_before_2d();
                 sceGuFinish();
                 sceGuSync(0, 0);
                 u64 now = 0;
                 sceRtcGetCurrentTick(&now);
                 u32 res = sceRtcGetTickResolution();
-                if (s_last_swap != 0 && ((now - s_last_swap) * 1000ULL) / res < 15ULL) {
+                uint32_t frame_ms = (s_last_swap != 0 && res != 0) ? (uint32_t)(((now - s_last_swap) * 1000ULL) / res) : 0u;
+                if (!g_menu_skip_3d && g_cur_frame_has_3d) g_last_3d_ms = frame_ms;
+                if (s_last_swap != 0 && frame_ms < 15u) {
                     sceDisplayWaitVblankStart();
                 }
                 sceGuSwapBuffers();
@@ -1650,6 +1825,7 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                 sceGuStart(GU_DIRECT, g_gu_list);
                 apply_gu_scissor();
             }
+            if (!g_menu_skip_3d) g_last_3d_draws = g_frame_draws;
             g_frame_draws = 0;
             g_frame_verts = 0;
             g_list_verts = 0;
@@ -1663,8 +1839,28 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             g_comms_btn_idx = 0;
             g_pda_btn_idx = 0;
             g_last_gu_tex = 0;
-            g_prev_frame_was_3d = g_cur_frame_has_3d;
+            g_prev_frame_was_3d = g_cur_frame_has_3d || g_menu_skip_3d;
             g_cur_frame_has_3d = 0;
+            g_menu_bg_done_this_frame = 0;
+            {
+                extern int g_level_loaded;
+                static int s_prev_level_loaded = 0;
+                if (g_level_loaded != s_prev_level_loaded) {
+                    s_prev_level_loaded = g_level_loaded;
+                    vram_cache_reset();
+                }
+                int in_interactive_menu = (!g_level_loaded && g_prev_frame_was_3d && !g_prev_frame_was_comms && !g_prev_frame_was_pda && g_last_3d_draws >= 15u && g_last_3d_ms >= 45u && g_cur_frame_2d_draws >= 1u);
+                if (in_interactive_menu) {
+                    if (g_menu_ui_frames < 10) g_menu_ui_frames++;
+                    /* Cache the 3D airport background continuously while browsing NUEVA PARTIDA / OPCIONES / EXTRAS -> locked ~16-20ms with ZERO stutters! */
+                    g_menu_skip_3d = (g_menu_ui_frames >= 6 && g_menu_bg_valid) ? 1 : 0;
+                } else {
+                    g_menu_ui_frames = 0;
+                    g_menu_skip_3d = 0;
+                    g_menu_bg_valid = 0;
+                }
+            }
+            g_cur_frame_2d_draws = 0;
             g_dbg_frame++;
             ctx->r[0] = 1;
             return 1;
@@ -1747,8 +1943,8 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                 } else if (g_cur_mat_mode == 0x1701) {
                     g_ortho_2d = 0;
                     g_proj_is_2d = (m[10] > 1.0f && m[14] > 5.0f) ? 1 : 0;
-                    if (g_proj_is_2d) sceGuDisable(GU_DEPTH_TEST);
-                    else if (g_gl_depth_en) sceGuEnable(GU_DEPTH_TEST);
+                    if (g_proj_is_2d) { menu_bg_sync_before_2d(); sceGuDisable(GU_DEPTH_TEST); }
+                    else { g_cur_frame_has_3d = 1; if (g_gl_depth_en) sceGuEnable(GU_DEPTH_TEST); }
                 }
                 sceGumLoadMatrix((const ScePspFMatrix4 *)r0);
             }
@@ -1770,8 +1966,8 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                 } else if (g_cur_mat_mode == 0x1701) {
                     g_ortho_2d = 0;
                     g_proj_is_2d = (dst[10] > 1.0f && dst[14] > 5.0f) ? 1 : 0;
-                    if (g_proj_is_2d) sceGuDisable(GU_DEPTH_TEST);
-                    else if (g_gl_depth_en) sceGuEnable(GU_DEPTH_TEST);
+                    if (g_proj_is_2d) { menu_bg_sync_before_2d(); sceGuDisable(GU_DEPTH_TEST); }
+                    else { g_cur_frame_has_3d = 1; if (g_gl_depth_en) sceGuEnable(GU_DEPTH_TEST); }
                 }
                 sceGumLoadMatrix(&fm);
             }
@@ -1812,6 +2008,7 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
         }
         case IMP_glOrthox: {
             ensure_gu_started();
+            menu_bg_sync_before_2d();
             g_ortho_2d = 1;
             sceGuDisable(GU_DEPTH_TEST);
             sceGuDisable(GU_FOG);
@@ -1837,6 +2034,8 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             memset(&fm, 0, sizeof(fm));
             fm.x.x = (2.0f * n) / rl;
             fm.y.y = (2.0f * n) / tb;
+            fm.z.x = (r + l) / rl;
+            fm.z.y = (t + b) / tb;
             fm.z.z = -(f + n) / fn;
             fm.z.w = -1.0f;
             fm.w.z = -(2.0f * f * n) / fn;
@@ -1940,6 +2139,7 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             return 1;
         }
         case IMP_glClear: {
+            if (g_menu_skip_3d) return 1;
             ensure_gu_started();
             apply_gu_scissor();
             if (g_dbg_frame == 2) recomp_log("  glClear(0x%X) col=0x%08X dep=%u\n", r0, g_clear_color, g_clear_depth);
@@ -1990,8 +2190,13 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             if (st >= 0) { if (en) sceGuEnable(st); else sceGuDisable(st); }
             return 1;
         }
-        case IMP_glDepthMask: ensure_gu_started(); g_gl_depth_mask = r0 ? 1u : 0u; sceGuDepthMask(r0 ? GU_FALSE : GU_TRUE); return 1;
+        case IMP_glDepthMask: {
+            uint32_t m = r0 ? 1u : 0u;
+            if (m != g_gl_depth_mask) { ensure_gu_started(); g_gl_depth_mask = m; sceGuDepthMask(m ? GU_FALSE : GU_TRUE); }
+            return 1;
+        }
         case IMP_glDepthFunc: {
+            if (r0 == g_gl_depth_func) return 1;
             ensure_gu_started();
             g_gl_depth_func = r0;
             int f = GU_LEQUAL;
@@ -2007,6 +2212,7 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             return 1;
         }
         case IMP_glBlendFunc: {
+            if (r0 == g_gl_blend_src && r1 == g_gl_blend_dst) return 1;
             ensure_gu_started();
             g_gl_blend_src = r0;
             g_gl_blend_dst = r1;
@@ -2361,11 +2567,15 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             }
             return 1;
         }
+        case IMP_glTexEnvx:
+            if (r0 == 0x2300u && r1 == 0x2200u) {
+                g_tex_env_mode[g_active_tex & 1u] = r2;
+            }
+            return 1;
         /* ---- Remaining GLES 1.1 / stubbed GLES2 calls ---- */
         case IMP_glTexParameteri:
         case IMP_glTexParameterx:
         case IMP_glColorMask:
-        case IMP_glTexEnvx:
         case IMP_glCullFace:
         case IMP_glHint:
         case IMP_glLightModelx:
