@@ -180,7 +180,7 @@ static void fast_032AA8(ArmCtx *ctx) {
     fast_ret_lr(ctx);
 }
 
-static uint16_t g_plt_import_idx[0x000BA8u >> 2];
+uint16_t g_plt_import_idx[0x000BA8u >> 2];
 
 static void fast_plt_trampoline(ArmCtx *ctx) {
     uint32_t off = ctx->r[15] - (uint32_t)ctx->image;

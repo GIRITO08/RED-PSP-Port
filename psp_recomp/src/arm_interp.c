@@ -3,6 +3,7 @@
 
 RecompFn *g_recomp_table_arm = NULL;
 RecompFn *g_recomp_table_thumb = NULL;
+uint64_t g_prof_interp_insns = 0;
 
 static inline uint32_t ror32(uint32_t v, unsigned int s) {
     s &= 31u;
@@ -825,6 +826,7 @@ void arm_interp_run(ArmCtx *ctx, uint32_t stop_pc) {
         if (ctx->cpsr & CPSR_T) step_thumb(ctx);
         else step_arm(ctx);
         ctx->insn_count++;
+        g_prof_interp_insns++;
     }
     g_dbg_ctx = prev_dbg;
 }

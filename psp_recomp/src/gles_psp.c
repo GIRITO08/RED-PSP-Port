@@ -25,8 +25,10 @@
 #define MAX_GL_VBO 128
 
 static unsigned int __attribute__((aligned(64))) g_gu_list[262144];
-/* 1 MB 64-byte aligned CACHED vertex/index pool: avoids uncached 0x40xxxxxx sceGuGetMemory stalls!
- * Reset right after sceGuSync(0, 0) each frame when the GE is guaranteed idle. */
+
+/* Dedicated 1.5 MB 64-byte aligned CACHED vertex/index pool:
+ * CPU builds vertices at full 333 MHz L1 cache speed instead of uncached sceGuGetMemory (~10x faster!),
+ * then flushes only the written range to RAM before GE reads it. Falls back to sceGuGetMemory if full. */
 static uint8_t __attribute__((aligned(64))) g_vtx_pool[1536 * 1024];
 static uint32_t g_vtx_pool_off = 0;
 
@@ -43,6 +45,14 @@ static inline void *vtx_pool_alloc(uint32_t bytes, int *out_cached) {
 }
 static int g_gu_started = 0;
 
+static uint32_t g_prof_sync_us = 0;
+static uint32_t g_prof_gles_us = 0;
+static uint32_t g_prof_vram_misses = 0;
+static uint32_t g_vram_misses_frame = 0;
+static uint32_t g_vram_last_reset_frame = 0;
+static int g_auto_alpha_active = 0;
+extern uint64_t g_prof_interp_insns;
+
 typedef struct {
     int used;
     uint16_t w, h, orig_w, orig_h, psm;
@@ -56,11 +66,11 @@ typedef struct {
 } GlTex;
 
 /* ---- On-chip 2.6 GB/s eDRAM VRAM Texture Cache (1.25 MB in gameplay; 960 KB in Main Menu + 272 KB Menu BG at 0x1BC000) ---- */
-#define VRAM_TEX_BASE_OFF      0x0CC000u
+#define VRAM_TEX_BASE_OFF      0x0CC000u /* After 2x 16-bit FBs (0x000000..0x088000) + 16-bit Z (0x088000..0x0CC000) */
 #define VRAM_TEX_POOL_SZ_FULL  0x134000u
 #define VRAM_TEX_POOL_SZ_MENU  0x0F0000u
 #define VRAM_MENU_BG_OFF       0x1BC000u
-#define MAX_VRAM_SLOTS    64
+#define MAX_VRAM_SLOTS    256
 typedef struct {
     uint32_t tex_id;
     uint32_t off;
@@ -72,40 +82,26 @@ static uint32_t g_vram_cursor = 0;
 static uint32_t g_vram_edram_base = 0;
 static uint32_t g_frame_num = 1;
 
-/* ---- Persistent PSP-swizzled texture cache (data/texcache.bin) ---- */
-#define MAX_TC_ENTRIES 1024
-typedef struct {
-    uint64_t hash;
-    uint32_t offset;
-    uint16_t pw, ph;
-} TcEntry;
+static int g_boot_active = 0;
 
-typedef struct {
-    uint64_t hash;
-    uint16_t pw, ph;
-    uint16_t flags;
-    uint16_t pad;
-} TcDiskHdr;
+/* L1-cache-resident 8-row in-place PSP 16-bit swizzle (0 malloc, 0 Memory Stick I/O, ~0.5ms/tex!) */
+static uint8_t __attribute__((aligned(64))) g_swiz_band[8192];
 
-static TcEntry g_tc[MAX_TC_ENTRIES];
-static int g_tc_count = 0;
-static SceUID g_tc_fd = -1;
-static uint32_t g_tc_file_end = 0;
-static int g_boot_active = 1;
-static int g_boot_last_pct = -1;
-
-static void swizzle_psp_16(uint8_t *out, const uint8_t *in, uint32_t width_px, uint32_t height) {
+static void swizzle_psp_16_inplace(uint8_t *buf, uint32_t width_px, uint32_t height) {
     uint32_t wb = width_px * 2u;
     uint32_t rowblocks = wb >> 4;
-    for (uint32_t j = 0; j < height; j++) {
-        uint32_t by = (j >> 3) * rowblocks;
-        uint32_t sy = j & 7u;
-        const uint8_t *src = in + j * wb;
-        for (uint32_t i = 0; i < wb; i += 16u) {
-            uint32_t bx = i >> 4;
-            uint32_t dst_off = ((by + bx) << 7) + (sy << 4);
-            memcpy(out + dst_off, src + i, 16u);
+    uint32_t band_bytes = wb * 8u;
+    if (band_bytes > sizeof(g_swiz_band) || (height & 7u) != 0u) return;
+    for (uint32_t band = 0; band < height; band += 8u) {
+        uint8_t *bptr = buf + band * wb;
+        for (uint32_t sy = 0; sy < 8u; sy++) {
+            const uint8_t *src = bptr + sy * wb;
+            uint32_t sy_off = sy << 4;
+            for (uint32_t bx = 0; bx < rowblocks; bx++) {
+                memcpy(g_swiz_band + (bx << 7) + sy_off, src + (bx << 4), 16u);
+            }
         }
+        memcpy(bptr, g_swiz_band, band_bytes);
     }
 }
 
@@ -122,81 +118,6 @@ static void unswizzle_psp_16(uint8_t *out, const uint8_t *in, uint32_t width_px,
             memcpy(dst + i, in + src_off, 16u);
         }
     }
-}
-
-static uint64_t tc_hash_tex(uint32_t w, uint32_t h, uint32_t fmt, uint32_t type, const uint8_t *px, uint32_t bpp) {
-    uint64_t h64 = 14695981039346656037ULL;
-    uint32_t meta[4] = { w, h, fmt, type };
-    for (int i = 0; i < 4; i++) { h64 ^= meta[i]; h64 *= 1099511628211ULL; }
-    /* Hash ALL dwords of source texture to eliminate texcache.bin hash collisions (black floor tiles!) */
-    uint32_t total = w * h * bpp;
-    uint32_t off = 0;
-    for (; off + 4u <= total; off += 4u) {
-        uint32_t v; memcpy(&v, px + off, 4);
-        h64 ^= v; h64 *= 1099511628211ULL;
-    }
-    for (; off < total; off++) {
-        h64 ^= px[off]; h64 *= 1099511628211ULL;
-    }
-    return h64;
-}
-
-static void tc_init(void) {
-    g_tc_count = 0;
-    g_tc_file_end = 0;
-    g_tc_fd = sceIoOpen("data/texcache.bin", PSP_O_RDWR | PSP_O_CREAT, 0777);
-    if (g_tc_fd < 0) return;
-    SceOff fsz = sceIoLseek(g_tc_fd, 0, PSP_SEEK_END);
-    sceIoLseek(g_tc_fd, 0, PSP_SEEK_SET);
-    uint32_t pos = 0;
-    while (pos + sizeof(TcDiskHdr) <= (uint32_t)fsz && g_tc_count < MAX_TC_ENTRIES) {
-        TcDiskHdr dh;
-        if (sceIoRead(g_tc_fd, &dh, sizeof(dh)) != (int)sizeof(dh)) break;
-        uint32_t dsz = (uint32_t)dh.pw * dh.ph * 2u;
-        /* Require flags == 2 (full-texture collision-free hash) */
-        if (dh.flags != 2 || dh.pw < 16 || dh.pw > 512 || dh.ph < 8 || dh.ph > 512 || pos + sizeof(dh) + dsz > (uint32_t)fsz) break;
-        g_tc[g_tc_count].hash = dh.hash;
-        g_tc[g_tc_count].offset = pos + (uint32_t)sizeof(dh);
-        g_tc[g_tc_count].pw = dh.pw;
-        g_tc[g_tc_count].ph = dh.ph;
-        g_tc_count++;
-        pos += (uint32_t)sizeof(dh) + dsz;
-        sceIoLseek(g_tc_fd, pos, PSP_SEEK_SET);
-    }
-    if (g_tc_count == 0 && fsz > 0) {
-        /* Old v1 cache with collided hashes: reset cleanly */
-        sceIoClose(g_tc_fd);
-        g_tc_fd = sceIoOpen("data/texcache.bin", PSP_O_RDWR | PSP_O_CREAT | PSP_O_TRUNC, 0777);
-        pos = 0;
-    }
-    g_tc_file_end = pos;
-}
-
-static int tc_lookup(uint64_t hash, uint16_t pw, uint16_t ph, void *dst, uint32_t dsz) {
-    if (g_tc_fd < 0) return 0;
-    for (int i = 0; i < g_tc_count; i++) {
-        if (g_tc[i].hash == hash && g_tc[i].pw == pw && g_tc[i].ph == ph) {
-            sceIoLseek(g_tc_fd, g_tc[i].offset, PSP_SEEK_SET);
-            if (sceIoRead(g_tc_fd, dst, dsz) == (int)dsz) return 1;
-            return 0;
-        }
-    }
-    return 0;
-}
-
-static void tc_store(uint64_t hash, uint16_t pw, uint16_t ph, const void *src, uint32_t dsz) {
-    if (g_tc_fd < 0 || g_tc_count >= MAX_TC_ENTRIES) return;
-    TcDiskHdr dh;
-    dh.hash = hash; dh.pw = pw; dh.ph = ph; dh.flags = 2; dh.pad = 0;
-    sceIoLseek(g_tc_fd, g_tc_file_end, PSP_SEEK_SET);
-    if (sceIoWrite(g_tc_fd, &dh, sizeof(dh)) != (int)sizeof(dh)) return;
-    if (sceIoWrite(g_tc_fd, src, dsz) != (int)dsz) return;
-    g_tc[g_tc_count].hash = hash;
-    g_tc[g_tc_count].offset = g_tc_file_end + (uint32_t)sizeof(dh);
-    g_tc[g_tc_count].pw = pw;
-    g_tc[g_tc_count].ph = ph;
-    g_tc_count++;
-    g_tc_file_end += (uint32_t)sizeof(dh) + dsz;
 }
 
 typedef struct {
@@ -245,6 +166,16 @@ static uint32_t g_gl_depth_mask = 1;
 static uint32_t g_gl_depth_func = 0x203;
 static uint32_t g_gl_blend_src = 0x302;
 static uint32_t g_gl_blend_dst = 0x303;
+static uint32_t g_gl_lighting_en = 0;
+static uint32_t g_gl_color_mat_en = 0;
+static uint32_t g_gl_light_en[4] = { 0, 0, 0, 0 };
+static uint32_t g_light_model_amb = 0xFF333333u;
+static uint32_t g_mat_amb = 0xFF333333u;
+static uint32_t g_mat_diff = 0xFFCCCCCCu;
+static uint32_t g_mat_emis = 0xFF000000u;
+static uint32_t g_mat_spec = 0xFF000000u;
+static float g_light_atten[4][3] = { {1,0,0}, {1,0,0}, {1,0,0}, {1,0,0} };
+static int g_gu_lighting_active = 0;
 static uint32_t g_fog_en = 0;
 static float g_fog_start = 10.0f;
 static float g_fog_end = 100.0f;
@@ -283,6 +214,80 @@ typedef struct {
     float x, y, z;
 } GuVert;
 
+typedef struct {
+    float u, v;
+    uint32_t col;
+    int16_t x, y, z;
+    int16_t pad;
+} GuVert16;
+
+typedef struct {
+    float u, v;
+    uint32_t col;
+    float nx, ny, nz;
+    float x, y, z;
+} GuVertLit;
+
+typedef struct {
+    float u, v;
+    uint32_t col;
+    int8_t nx, ny, nz;
+    int8_t pad;
+    float x, y, z;
+} GuVertLit8;
+
+static inline uint32_t fx4_to_abgr(const int32_t *p) {
+    float r = (float)p[0] * (1.0f / 65536.0f);
+    float g = (float)p[1] * (1.0f / 65536.0f);
+    float b = (float)p[2] * (1.0f / 65536.0f);
+    float a = (float)p[3] * (1.0f / 65536.0f);
+    uint32_t cr = (r <= 0.0f) ? 0u : ((r >= 1.0f) ? 255u : (uint32_t)(r * 255.0f + 0.5f));
+    uint32_t cg = (g <= 0.0f) ? 0u : ((g >= 1.0f) ? 255u : (uint32_t)(g * 255.0f + 0.5f));
+    uint32_t cb = (b <= 0.0f) ? 0u : ((b >= 1.0f) ? 255u : (uint32_t)(b * 255.0f + 0.5f));
+    uint32_t ca = (a <= 0.0f) ? 0u : ((a >= 1.0f) ? 255u : (uint32_t)(a * 255.0f + 0.5f));
+    return (ca << 24) | (cb << 16) | (cg << 8) | cr;
+}
+
+static inline void read_normal_3(const uint8_t *np, uint32_t ntype, float *nx, float *ny, float *nz) {
+    if (ntype == 0x1400) { /* GL_BYTE */
+        const int8_t *p = (const int8_t *)np;
+        const float s = 1.0f / 127.0f;
+        *nx = (float)p[0] * s; *ny = (float)p[1] * s; *nz = (float)p[2] * s;
+    } else if (ntype == 0x1402) { /* GL_SHORT */
+        const int16_t *p = (const int16_t *)np;
+        const float s = 1.0f / 32767.0f;
+        *nx = (float)p[0] * s; *ny = (float)p[1] * s; *nz = (float)p[2] * s;
+    } else if (ntype == 0x140C) { /* GL_FIXED */
+        const int32_t *p = (const int32_t *)np;
+        const float s = 1.0f / 65536.0f;
+        *nx = (float)p[0] * s; *ny = (float)p[1] * s; *nz = (float)p[2] * s;
+    } else { /* GL_FLOAT */
+        const float *p = (const float *)np;
+        *nx = p[0]; *ny = p[1]; *nz = p[2];
+    }
+}
+
+static void sync_gu_lighting(int want_lit, int has_vtx_col) {
+    static uint32_t s_lm = 0xDEADBEEFu, s_em = 0xDEADBEEFu, s_am = 0xDEADBEEFu, s_df = 0xDEADBEEFu, s_sp = 0xDEADBEEFu;
+    static int s_cm = -1;
+    if (want_lit) {
+        if (!g_gu_lighting_active) {
+            sceGuEnable(GU_LIGHTING);
+            g_gu_lighting_active = 1;
+        }
+        if (s_lm != g_light_model_amb) { sceGuAmbient(g_light_model_amb); s_lm = g_light_model_amb; }
+        if (s_em != g_mat_emis || s_am != g_mat_amb || s_df != g_mat_diff || s_sp != g_mat_spec) {
+            sceGuModelColor(g_mat_emis, g_mat_amb, g_mat_diff, g_mat_spec);
+            s_em = g_mat_emis; s_am = g_mat_amb; s_df = g_mat_diff; s_sp = g_mat_spec;
+        }
+        int cm = (g_gl_color_mat_en || has_vtx_col) ? (GU_AMBIENT | GU_DIFFUSE) : 0;
+        if (s_cm != cm) { sceGuColorMaterial(cm); s_cm = cm; }
+    } else if (g_gu_lighting_active) {
+        sceGuDisable(GU_LIGHTING);
+        g_gu_lighting_active = 0;
+    }
+}
+
 static inline float fx2f(int32_t x) { return (float)x / 65536.0f; }
 
 static inline float read_farg(uint32_t u) {
@@ -295,6 +300,22 @@ static uint32_t next_pow2(uint32_t v) {
     uint32_t p = 1;
     while (p < v) p <<= 1;
     return p;
+}
+
+static void update_auto_alpha_test(void) {
+    /* Hardware alpha-test (alpha > 0) for textured GL_SRC_ALPHA blends (never on untextured laser lines!) */
+    int want = (!g_gl_alpha_en && g_gl_blend_en && g_gl_tex_en && g_gl_blend_src == 0x0302u &&
+                (g_gl_blend_dst == 0x0303u || g_gl_blend_dst == 1u));
+    if (want) {
+        if (!g_auto_alpha_active) {
+            sceGuAlphaFunc(GU_GREATER, 0, 0xFF);
+            sceGuEnable(GU_ALPHA_TEST);
+            g_auto_alpha_active = 1;
+        }
+    } else if (g_auto_alpha_active) {
+        g_auto_alpha_active = 0;
+        if (!g_gl_alpha_en) sceGuDisable(GU_ALPHA_TEST);
+    }
 }
 
 static void ensure_gu_started(void) {
@@ -332,21 +353,22 @@ static void vram_cache_invalidate(uint32_t tex_id) {
 static inline void *vram_get_tex_ptr(uint32_t tex_id, GlTex *t) {
     if (t->vram_ptr) return t->vram_ptr;
     /* Fast reject: already marked RAM-resident (avoids per-frame uncached eDRAM memcpy thrashing!) */
-    if (t->vram_slot == -2) return t->data;
-    if (!t->swizzled || !g_vram_edram_base) { t->vram_slot = -2; return t->data; }
+    if (t->vram_slot == -2) { g_vram_misses_frame++; g_prof_vram_misses++; return t->data; }
+    if (!t->swizzled || !g_vram_edram_base) { t->vram_slot = -2; g_vram_misses_frame++; g_prof_vram_misses++; return t->data; }
     uint32_t dsz = ((uint32_t)t->w * t->h * 2u + 63u) & ~63u;
-    if (dsz == 0 || dsz > 65536u) { t->vram_slot = -2; return t->data; }
+    /* Allow up to 256 KB textures (256x256 RGBA4444 = 128 KB!) in 2.6 GB/s eDRAM! */
+    if (dsz == 0 || dsz > 262144u) { t->vram_slot = -2; g_vram_misses_frame++; g_prof_vram_misses++; return t->data; }
     uint32_t off = g_vram_cursor;
     extern int g_level_loaded;
     uint32_t pool_sz = g_level_loaded ? VRAM_TEX_POOL_SZ_FULL : VRAM_TEX_POOL_SZ_MENU;
     /* Non-thrashing pool: once eDRAM is full, keep existing resident textures and read
-       overflow textures directly from swizzled main RAM (0 ms CPU copy, GE hardware cache handles it!) */
-    if (off + dsz > pool_sz) { t->vram_slot = -2; return t->data; }
+       overflow textures directly from swizzled main RAM (refreshed safely between rooms!) */
+    if (off + dsz > pool_sz) { t->vram_slot = -2; g_vram_misses_frame++; g_prof_vram_misses++; return t->data; }
     int free_slot = -1;
     for (int i = 0; i < MAX_VRAM_SLOTS; i++) {
         if (g_vram_slots[i].tex_id == 0) { free_slot = i; break; }
     }
-    if (free_slot < 0) { t->vram_slot = -2; return t->data; }
+    if (free_slot < 0) { t->vram_slot = -2; g_vram_misses_frame++; g_prof_vram_misses++; return t->data; }
     uint32_t ge_addr = g_vram_edram_base + VRAM_TEX_BASE_OFF + off;
     memcpy((void *)(0x44000000u | ge_addr), t->data, dsz);
     g_vram_slots[free_slot].tex_id = tex_id;
@@ -373,8 +395,8 @@ void gles_psp_init(void) {
     memset(&g_arr_norm, 0, sizeof(g_arr_norm));
 
     void *fbp0 = (void *)0;
-    void *fbp1 = (void *)(BUF_WIDTH * SCR_HEIGHT * 2);
-    void *zbp  = (void *)(BUF_WIDTH * SCR_HEIGHT * 2 * 2);
+    void *fbp1 = (void *)(uintptr_t)(BUF_WIDTH * SCR_HEIGHT * 2);
+    void *zbp  = (void *)(uintptr_t)(BUF_WIDTH * SCR_HEIGHT * 4);
 
     sceGuInit();
     sceGuStart(GU_DIRECT, g_gu_list);
@@ -385,6 +407,8 @@ void gles_psp_init(void) {
     sceGuViewport(2048, 2048, SCR_WIDTH, SCR_HEIGHT);
     sceGuDepthRange(0, 65535);
     sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
+    sceGuDisable(GU_LIGHTING);
+    g_gu_lighting_active = 0;
     sceGuEnable(GU_SCISSOR_TEST);
     sceGuDepthFunc(GU_LEQUAL);
     sceGuEnable(GU_DEPTH_TEST);
@@ -397,6 +421,17 @@ void gles_psp_init(void) {
     sceGuTexOffset(0.0f, 0.0f);
     sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
     sceGuAlphaFunc(GU_GREATER, 0, 0xFF);
+    sceGuLightMode(GU_SINGLE_COLOR);
+    sceGuAmbient(g_light_model_amb);
+    sceGuModelColor(g_mat_emis, g_mat_amb, g_mat_diff, g_mat_spec);
+    sceGuDisable(GU_LIGHTING);
+    for (int li = 0; li < 4; li++) {
+        sceGuDisable(GU_LIGHT0 + li);
+        sceGuLightColor(li, GU_AMBIENT, 0xFF000000u);
+        sceGuLightColor(li, GU_DIFFUSE, (li == 0) ? 0xFFFFFFFFu : 0xFF000000u);
+        sceGuLightColor(li, GU_SPECULAR, 0xFF000000u);
+        sceGuLightAtt(li, 1.0f, 0.0f, 0.0f);
+    }
     sceKernelDcacheWritebackRange((void *)g_psp_buttons_4444, sizeof(g_psp_buttons_4444));
 
     /* Ensure all GUM matrices start as identity (especially GU_VIEW!) */
@@ -413,7 +448,6 @@ void gles_psp_init(void) {
 
     sceGuStart(GU_DIRECT, g_gu_list);
     g_gu_started = 1;
-    tc_init();
 }
 
 /* ---- Sleek native PSP 2D boot preload progress bar (0%..100%) ---- */
@@ -498,63 +532,8 @@ static void draw_str_2d(int x, int y, int sc, uint32_t col, const char *s) {
 }
 
 void gles_boot_progress(int pct, const char *label) {
-    if (!g_boot_active) return;
-    if (pct < 0) pct = 0;
-    if (pct > 100) pct = 100;
-    if (pct == g_boot_last_pct && pct < 100) return;
-    g_boot_last_pct = pct;
-
-    if (g_gu_started) { sceGuFinish(); sceGuSync(0, 0); g_gu_started = 0; }
-    sceGuStart(GU_DIRECT, g_gu_list);
-    sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
-    sceGuEnable(GU_SCISSOR_TEST);
-    sceGuDisable(GU_DEPTH_TEST);
-    sceGuDisable(GU_BLEND);
-    sceGuDisable(GU_ALPHA_TEST);
-    sceGuDisable(GU_TEXTURE_2D);
-    sceGuDisable(GU_CLIP_PLANES);
-    sceGuClearColor(0xFF0A0A0Du);
-    sceGuClear(GU_COLOR_BUFFER_BIT);
-
-    /* Title */
-    draw_str_2d(66,  72, 2, 0xFF2828D8u, "RESIDENT EVIL: DEGENERATION");
-    draw_str_2d(186, 94, 1, 0xFFBBBBBBu, "PSP EDITION");
-
-    /* Progress bar frame */
-    int bx = 60, by = 148, bw = 360, bh = 18;
-    draw_rect_2d(bx - 2, by - 2, bw + 4, bh + 4, 0xFF444455u);
-    draw_rect_2d(bx,     by,     bw,     bh,     0xFF14141Cu);
-    int fw = (bw * pct) / 100;
-    if (fw > 0) {
-        draw_rect_2d(bx, by, fw, bh, 0xFF1E22C8u);
-        draw_rect_2d(bx, by, fw, 5,  0xFF4C52F0u);
-    }
-
-    /* Status label & percentage */
-    if (label) draw_str_2d(bx, by + 26, 1, 0xFFDDDDDDu, label);
-    char pbuf[16];
-    snprintf(pbuf, sizeof(pbuf), "%d%%", pct);
-    draw_str_2d(bx + bw - (int)strlen(pbuf) * 6, by + 26, 1, 0xFFFFFFFFu, pbuf);
-
-    if (g_tc_count > 0) {
-        char cbuf[48];
-        snprintf(cbuf, sizeof(cbuf), "TEXCACHE PSP: %d PRECARGADAS", g_tc_count);
-        draw_str_2d(bx, by + 44, 1, 0xFF88CC88u, cbuf);
-    }
-
-    sceGuFinish();
-    sceGuSync(0, 0);
-    sceGuSwapBuffers();
-    g_cur_fb_idx ^= 1;
-
-    /* Restore normal GLES/GU state */
-    sceGuStart(GU_DIRECT, g_gu_list);
-    g_gu_started = 1;
-    sceGuEnable(GU_CLIP_PLANES);
-    if (g_gl_depth_en) sceGuEnable(GU_DEPTH_TEST); else sceGuDisable(GU_DEPTH_TEST);
-    if (g_gl_blend_en) sceGuEnable(GU_BLEND);      else sceGuDisable(GU_BLEND);
-    if (g_gl_alpha_en) sceGuEnable(GU_ALPHA_TEST); else sceGuDisable(GU_ALPHA_TEST);
-    if (g_gl_tex_en)   sceGuEnable(GU_TEXTURE_2D); else sceGuDisable(GU_TEXTURE_2D);
+    (void)pct;
+    (void)label;
 }
 
 void gles_boot_finish(void) {
@@ -562,7 +541,6 @@ void gles_boot_finish(void) {
 }
 
 void gles_psp_shutdown(void) {
-    if (g_tc_fd >= 0) { sceIoClose(g_tc_fd); g_tc_fd = -1; }
     if (g_gu_started) { sceGuFinish(); sceGuSync(0, 0); g_gu_started = 0; }
     sceGuTerm();
     for (int i = 0; i < MAX_GL_TEX; i++) free(g_texs[i].data);
@@ -627,7 +605,9 @@ int gles_play_pspv(const char *path) {
 
         sceGuStart(GU_DIRECT, g_gu_list);
         sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
-        sceGuEnable(GU_SCISSOR_TEST);
+        sceGuDisable(GU_LIGHTING);
+    g_gu_lighting_active = 0;
+    sceGuEnable(GU_SCISSOR_TEST);
         sceGuDisable(GU_DEPTH_TEST);
         sceGuDisable(GU_BLEND);
         sceGuDisable(GU_ALPHA_TEST);
@@ -699,6 +679,8 @@ int gles_play_pspv(const char *path) {
     sceGuOffset(2048 - (SCR_WIDTH / 2), 2048 - (SCR_HEIGHT / 2));
     sceGuViewport(2048, 2048, SCR_WIDTH, SCR_HEIGHT);
     sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
+    sceGuDisable(GU_LIGHTING);
+    g_gu_lighting_active = 0;
     sceGuEnable(GU_SCISSOR_TEST);
     sceGuEnable(GU_CLIP_PLANES);
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
@@ -864,6 +846,8 @@ void gles_resume_after_utility(void) {
     sceGuOffset(2048 - (SCR_WIDTH / 2), 2048 - (SCR_HEIGHT / 2));
     sceGuViewport(2048, 2048, SCR_WIDTH, SCR_HEIGHT);
     sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
+    sceGuDisable(GU_LIGHTING);
+    g_gu_lighting_active = 0;
     sceGuEnable(GU_SCISSOR_TEST);
     sceGuEnable(GU_CLIP_PLANES);
     sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
@@ -924,11 +908,70 @@ static void emit_subdiv_tri_rec(GuVert *dst, int *pos, int cap, const GuVert *a,
     }
 }
 
+/* ---- Step 3: Static 3D Floor/Wall Subdivision Cache (avoids re-subdividing rooms & lightmaps every frame!) ---- */
+#define SUBDIV_CACHE_SLOTS 96
+#define SUBDIV_POOL_BYTES  (384 * 1024)
+typedef struct {
+    const void *vbase;
+    const void *tbase;
+    const void *indices;
+    int count;
+    int gu_prim;
+    uint32_t col;
+    uint32_t min_i;
+    float vx0, vy0, vz0, vx1;
+    GuVert *verts;
+    int out_cnt; /* 0 = verified no-subdiv needed; >0 = cached subdivided verts */
+    int used;
+} SubdivCacheEntry;
+static SubdivCacheEntry g_subdiv_cache[SUBDIV_CACHE_SLOTS];
+static uint8_t __attribute__((aligned(64))) g_subdiv_pool[SUBDIV_POOL_BYTES];
+static uint32_t g_subdiv_pool_off = 0;
+
+static void subdiv_cache_reset(void) {
+    memset(g_subdiv_cache, 0, sizeof(g_subdiv_cache));
+    g_subdiv_pool_off = 0;
+}
+
 /* Subdivide huge 3D floor/wall quads so vertices never overflow PSP GU's 12-bit (0..4095) screen guard band! */
-static int build_subdiv_3d(int gu_prim, const GuVert *dv, int count, const uint16_t *gi, int reserve_mult, GuVert **out_v) {
+static int build_subdiv_3d_cached(const void *vbase, const void *tbase, const void *indices, uint32_t col,
+                                  uint32_t min_i, int gu_prim, const GuVert *dv, int vcount, int count, const uint16_t *gi,
+                                  int reserve_mult, GuVert **out_v) {
     if (gu_prim != GU_TRIANGLES && gu_prim != GU_TRIANGLE_STRIP) return 0;
     int ntris = (gu_prim == GU_TRIANGLES) ? (count / 3) : (count - 2);
     if (ntris <= 0 || ntris > 160) return 0; /* Skip high-poly character/zombie meshes immediately! */
+
+    /* O(1) lookup in static subdivision cache */
+    float vx0 = dv[0].x, vy0 = dv[0].y, vz0 = dv[0].z;
+    float vx1 = (vcount > 1) ? dv[1].x : vx0;
+    uint32_t h = (((uintptr_t)vbase >> 4) ^ ((uintptr_t)tbase >> 3) ^ ((uintptr_t)indices >> 2) ^ (uint32_t)count);
+    int slot = (int)(h % SUBDIV_CACHE_SLOTS);
+    SubdivCacheEntry *e = &g_subdiv_cache[slot];
+    if (e->used && e->vbase == vbase && e->tbase == tbase && e->indices == indices &&
+        e->count == count && e->gu_prim == gu_prim && e->col == col &&
+        e->vx0 == vx0 && e->vy0 == vy0 && e->vz0 == vz0 && e->vx1 == vx1) {
+        if (e->out_cnt > 0) *out_v = e->verts;
+        return e->out_cnt;
+    }
+
+    /* Fast AABB early-out for BOTH indexed (vcount=span) and non-indexed draws! */
+    if (vcount > 3) {
+        float minx = vx0, maxx = vx0;
+        float miny = vy0, maxy = vy0;
+        float minz = vz0, maxz = vz0;
+        for (int i = 1; i < vcount; i++) {
+            float x = dv[i].x, y = dv[i].y, z = dv[i].z;
+            if (x < minx) minx = x; else if (x > maxx) maxx = x;
+            if (y < miny) miny = y; else if (y > maxy) maxy = y;
+            if (z < minz) minz = z; else if (z > maxz) maxz = z;
+        }
+        if ((maxx - minx) < 320.0f && (maxy - miny) < 320.0f && (maxz - minz) < 320.0f) {
+            e->vbase = vbase; e->tbase = tbase; e->indices = indices; e->count = count;
+            e->gu_prim = gu_prim; e->col = col; e->min_i = min_i; e->vx0 = vx0; e->vy0 = vy0; e->vz0 = vz0; e->vx1 = vx1;
+            e->verts = NULL; e->out_cnt = 0; e->used = 1;
+            return 0;
+        }
+    }
     int extra_tris = 0;
     for (int t = 0; t < ntris; t++) {
         int i0, i1, i2;
@@ -939,15 +982,28 @@ static int build_subdiv_3d(int gu_prim, const GuVert *dv, int count, const uint1
             extra_tris += tri_span_ge(&dv[i0], &dv[i1], &dv[i2], 640.0f) ? 15 : 3;
         }
     }
-    if (extra_tris == 0) return 0;
+    if (extra_tris == 0) {
+        e->vbase = vbase; e->tbase = tbase; e->indices = indices; e->count = count;
+        e->gu_prim = gu_prim; e->col = col; e->min_i = min_i; e->vx0 = vx0; e->vy0 = vy0; e->vz0 = vz0; e->vx1 = vx1;
+        e->verts = NULL; e->out_cnt = 0; e->used = 1;
+        return 0;
+    }
     int max_verts = (ntris + extra_tris) * 3;
     if (max_verts > 2400) max_verts = 2400;
     uint32_t bytes = (uint32_t)max_verts * (uint32_t)sizeof(GuVert);
     uint32_t sz = (bytes + 63u) & ~63u;
-    /* Reserve space for Pass 2 too (reserve_mult=2) so Pass 1 & Pass 2 NEVER mismatch and Z-fight! */
-    if (g_vtx_pool_off + sz * (uint32_t)reserve_mult > sizeof(g_vtx_pool) - 65536u) return 0;
+    /* Try storing persistently in g_subdiv_pool first (0 per-frame work on future frames!) */
+    int in_persist = 0;
+    GuVert *sv = NULL;
     uint32_t saved_off = g_vtx_pool_off;
-    GuVert *sv = (GuVert *)(g_vtx_pool + saved_off);
+    if (g_subdiv_pool_off + sz <= SUBDIV_POOL_BYTES) {
+        sv = (GuVert *)(g_subdiv_pool + g_subdiv_pool_off);
+        in_persist = 1;
+    } else {
+        /* Reserve space for Pass 2 too (reserve_mult=2) so Pass 1 & Pass 2 NEVER mismatch and Z-fight! */
+        if (g_vtx_pool_off + sz * (uint32_t)reserve_mult > sizeof(g_vtx_pool) - 65536u) return 0;
+        sv = (GuVert *)(g_vtx_pool + saved_off);
+    }
     int pos = 0;
     for (int t = 0; t < ntris; t++) {
         int i0, i1, i2;
@@ -959,13 +1015,28 @@ static int build_subdiv_3d(int gu_prim, const GuVert *dv, int count, const uint1
     }
     if (pos <= 0) return 0;
     uint32_t actual_sz = ((uint32_t)pos * (uint32_t)sizeof(GuVert) + 63u) & ~63u;
-    g_vtx_pool_off = saved_off + actual_sz;
+    if (in_persist) {
+        g_subdiv_pool_off += actual_sz;
+        e->vbase = vbase; e->tbase = tbase; e->indices = indices; e->count = count;
+        e->gu_prim = gu_prim; e->col = col; e->min_i = min_i; e->vx0 = vx0; e->vy0 = vy0; e->vz0 = vz0; e->vx1 = vx1;
+        e->verts = sv; e->out_cnt = pos; e->used = 1;
+    } else {
+        g_vtx_pool_off = saved_off + actual_sz;
+    }
     sceKernelDcacheWritebackRange(sv, actual_sz);
     *out_v = sv;
     return pos;
 }
 
+static void emit_gl_draw_inner(uint32_t mode, int count, const void *indices, uint32_t idx_type, int first);
+
 static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t idx_type, int first) {
+    uint32_t t0 = sceKernelGetSystemTimeLow();
+    emit_gl_draw_inner(mode, count, indices, idx_type, first);
+    g_prof_gles_us += sceKernelGetSystemTimeLow() - t0;
+}
+
+static void emit_gl_draw_inner(uint32_t mode, int count, const void *indices, uint32_t idx_type, int first) {
     if (g_skip_right_eye) return;
     if (g_menu_skip_3d && !g_ortho_2d && !g_proj_is_2d) return;
     if (!g_arr_vert.enabled || !g_arr_vert.ptr || count <= 0) return;
@@ -989,6 +1060,8 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
             void *tptr = vram_get_tex_ptr(g_bound_tex, t);
             sceGuTexMode(t->psm, 0, 0, t->swizzled ? GU_TRUE : GU_FALSE);
             sceGuTexImage(0, t->w, t->h, t->w, tptr);
+            if ((uintptr_t)tptr < 0x08000000u) sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+            else sceGuTexFilter(GU_NEAREST, GU_NEAREST);
             sceGuTexFlush();
             g_last_gu_tex = g_bound_tex;
         }
@@ -1011,16 +1084,259 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
     const int vsize = g_arr_vert.size, tsize = g_arr_tex0.size, csize = g_arr_col.size;
     const int tex_id = g_tex_mat_ident;
     const float tm0 = g_tex_mat[0], tm1 = g_tex_mat[1], tm4 = g_tex_mat[4], tm5 = g_tex_mat[5], tm12 = g_tex_mat[12], tm13 = g_tex_mat[13];
-    const uint32_t cur_col = g_cur_color;
+    uint32_t cur_col = g_cur_color;
     const float inv65536 = 1.0f / 65536.0f;
     const uint8_t *idx8 = (indices && idx_type == 0x1401) ? (const uint8_t *)indices : NULL;
     const uint16_t *idx16 = (indices && idx_type != 0x1401) ? (const uint16_t *)indices : NULL;
+    /* Hardware lighting for opaque 3D meshes with normals; NEVER darken additive/blended FX (laser beam, muzzle flash!) */
+    const int use_lit = (g_gl_lighting_en && !g_ortho_2d && !g_proj_is_2d && !g_gl_blend_en && g_arr_norm.enabled && g_arr_norm.ptr);
+    uint32_t eff_col = cur_col;
+    if (!cbase && g_gl_lighting_en && !use_lit && (!g_gl_color_mat_en || cur_col == 0xFFFFFFFFu)) {
+        if ((g_mat_emis & 0x00FFFFFFu) != 0u) {
+            uint32_t er = g_mat_emis & 0xFFu, eg = (g_mat_emis >> 8) & 0xFFu, eb = (g_mat_emis >> 16) & 0xFFu;
+            uint32_t ar = ((g_mat_amb & 0xFFu) * (g_light_model_amb & 0xFFu)) >> 8;
+            uint32_t ag = (((g_mat_amb >> 8) & 0xFFu) * ((g_light_model_amb >> 8) & 0xFFu)) >> 8;
+            uint32_t ab = (((g_mat_amb >> 16) & 0xFFu) * ((g_light_model_amb >> 16) & 0xFFu)) >> 8;
+            uint32_t r = er + ar; if (r > 255u) r = 255u;
+            uint32_t g = eg + ag; if (g > 255u) g = 255u;
+            uint32_t b = eb + ab; if (b > 255u) b = 255u;
+            uint32_t a = (g_mat_diff >> 24) & 0xFFu;
+            if (a == 0u) a = 0xFFu;
+            eff_col = (a << 24) | (b << 16) | (g << 8) | r;
+        } else if ((g_mat_diff & 0x00FFFFFFu) != 0u || g_ortho_2d) {
+            eff_col = g_mat_diff;
+            if ((gu_prim == GU_LINES || gu_prim == GU_LINE_STRIP || g_gl_blend_en) && (eff_col >> 24) == 0u) eff_col |= 0xFF000000u;
+        }
+        cur_col = eff_col;
+    }
+    const uint8_t *nbase = use_lit ? (const uint8_t *)g_arr_norm.ptr : NULL;
+    const uint32_t ntype = g_arr_norm.type;
+    const int nsz = elem_bytes(ntype);
+    const int nstr = g_arr_norm.stride ? g_arr_norm.stride : (3 * nsz);
+    sync_gu_lighting(use_lit, cbase != NULL);
+
+    /* Hardware-lit GU_INDEX_16BIT fast path (characters, Leon, zombies, bosses -> 0ms CPU lighting!) */
+    if (use_lit && idx16 && count > 6 && count <= 16384 &&
+        vsize == 3 && tbase && tsize == 2 &&
+        (vtype == 0x140C || vtype == 0x1402) && (ttype == 0x140C || ttype == 0x1402)) {
+        uint32_t min_i = idx16[0], max_i = idx16[0];
+        for (int i = 1; i < count; i++) {
+            uint32_t v = idx16[i];
+            if (v < min_i) min_i = v;
+            if (v > max_i) max_i = v;
+        }
+        uint32_t span = max_i - min_i + 1u;
+        if (span <= 1600u && span < (uint32_t)count) {
+            int gi_c = 0, dv_c = 0;
+            uint32_t gi_bytes = ((uint32_t)count * 2u + 3u) & ~3u;
+            const uint16_t *gi = NULL;
+            if (min_i == 0) {
+                gi = idx16;
+                uintptr_t ab = (uintptr_t)idx16 & ~63u;
+                sceKernelDcacheWritebackRange((void *)ab, (((uintptr_t)idx16 - ab) + (uint32_t)count * 2u + 63u) & ~63u);
+            } else {
+                uint16_t *gi_w = (uint16_t *)vtx_pool_alloc(gi_bytes, &gi_c);
+                for (int i = 0; i < count; i++) gi_w[i] = (uint16_t)(idx16[i] - min_i);
+                gi = gi_w;
+            }
+            const int col_fast = (cbase && csize == 4 && (((uintptr_t)cbase | (uintptr_t)cstr) & 3u) == 0);
+            /* Fast path: GU_NORMAL_8BIT (28B vs 36B, zero int8->float normal conversion!) */
+            if (ntype == 0x1400) {
+                uint32_t dv_bytes = span * (uint32_t)sizeof(GuVertLit8);
+                GuVertLit8 *dv = (GuVertLit8 *)vtx_pool_alloc(dv_bytes, &dv_c);
+                const uint8_t *vp_p = vbase + min_i * (uint32_t)vstr;
+                const uint8_t *tp_p = tbase + min_i * (uint32_t)tstr;
+                const uint8_t *np_p = nbase + min_i * (uint32_t)nstr;
+                for (uint32_t k = 0; k < span; k++, vp_p += vstr, tp_p += tstr, np_p += nstr) {
+                    float vx, vy, vz, ru, rv;
+                    if (vtype == 0x1402) {
+                        const int16_t *vp = (const int16_t *)vp_p;
+                        vx = (float)vp[0]; vy = (float)vp[1]; vz = (float)vp[2];
+                    } else {
+                        const int32_t *vp = (const int32_t *)vp_p;
+                        vx = (float)vp[0] * inv65536; vy = (float)vp[1] * inv65536; vz = (float)vp[2] * inv65536;
+                    }
+                    if (ttype == 0x1402) {
+                        const int16_t *tp = (const int16_t *)tp_p;
+                        ru = (float)tp[0]; rv = (float)tp[1];
+                    } else {
+                        const int32_t *tp = (const int32_t *)tp_p;
+                        ru = (float)tp[0] * inv65536; rv = (float)tp[1] * inv65536;
+                    }
+                    if (tex_id) { dv[k].u = ru; dv[k].v = rv; }
+                    else { dv[k].u = tm0 * ru + tm4 * rv + tm12; dv[k].v = tm1 * ru + tm5 * rv + tm13; }
+                    if (col_fast) dv[k].col = *(const uint32_t *)(cbase + (min_i + k) * (uint32_t)cstr);
+                    else if (cbase) {
+                        const uint8_t *cp = cbase + (min_i + k) * (uint32_t)cstr;
+                        uint32_t a = (csize >= 4) ? cp[3] : 255u;
+                        dv[k].col = (a << 24) | ((uint32_t)cp[2] << 16) | ((uint32_t)cp[1] << 8) | cp[0];
+                    } else dv[k].col = cur_col;
+                    const int8_t *np = (const int8_t *)np_p;
+                    dv[k].nx = np[0]; dv[k].ny = np[1]; dv[k].nz = np[2]; dv[k].pad = 0;
+                    dv[k].x = vx; dv[k].y = vy; dv[k].z = vz;
+                }
+                if (gi_c && dv_c) {
+                    uint32_t tot_wb = (uint32_t)(((uintptr_t)dv + dv_bytes) - (uintptr_t)gi);
+                    sceKernelDcacheWritebackRange(gi, (tot_wb + 63u) & ~63u);
+                } else {
+                    if (gi_c) sceKernelDcacheWritebackRange(gi, (gi_bytes + 63u) & ~63u);
+                    if (dv_c) sceKernelDcacheWritebackRange(dv, (dv_bytes + 63u) & ~63u);
+                }
+                sceGumDrawArray(gu_prim, GU_INDEX_16BIT | GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_NORMAL_8BIT | GU_VERTEX_32BITF | GU_TRANSFORM_3D, count, gi, dv);
+                return;
+            }
+            uint32_t dv_bytes = span * (uint32_t)sizeof(GuVertLit);
+            GuVertLit *dv = (GuVertLit *)vtx_pool_alloc(dv_bytes, &dv_c);
+            for (uint32_t k = 0; k < span; k++) {
+                uint32_t idx = min_i + k;
+                float vx, vy, vz, ru, rv;
+                if (vtype == 0x1402) {
+                    const int16_t *vp = (const int16_t *)(vbase + idx * (uint32_t)vstr);
+                    vx = (float)vp[0]; vy = (float)vp[1]; vz = (float)vp[2];
+                } else {
+                    const int32_t *vp = (const int32_t *)(vbase + idx * (uint32_t)vstr);
+                    vx = (float)vp[0] * inv65536; vy = (float)vp[1] * inv65536; vz = (float)vp[2] * inv65536;
+                }
+                if (ttype == 0x1402) {
+                    const int16_t *tp = (const int16_t *)(tbase + idx * (uint32_t)tstr);
+                    ru = (float)tp[0]; rv = (float)tp[1];
+                } else {
+                    const int32_t *tp = (const int32_t *)(tbase + idx * (uint32_t)tstr);
+                    ru = (float)tp[0] * inv65536; rv = (float)tp[1] * inv65536;
+                }
+                if (tex_id) { dv[k].u = ru; dv[k].v = rv; }
+                else { dv[k].u = tm0 * ru + tm4 * rv + tm12; dv[k].v = tm1 * ru + tm5 * rv + tm13; }
+                if (col_fast) dv[k].col = *(const uint32_t *)(cbase + idx * (uint32_t)cstr);
+                else if (cbase) {
+                    const uint8_t *cp = cbase + idx * (uint32_t)cstr;
+                    uint32_t a = (csize >= 4) ? cp[3] : 255u;
+                    dv[k].col = (a << 24) | ((uint32_t)cp[2] << 16) | ((uint32_t)cp[1] << 8) | cp[0];
+                } else dv[k].col = cur_col;
+                read_normal_3(nbase + idx * (uint32_t)nstr, ntype, &dv[k].nx, &dv[k].ny, &dv[k].nz);
+                dv[k].x = vx; dv[k].y = vy; dv[k].z = vz;
+            }
+            if (gi_c && dv_c) {
+                uint32_t tot_wb = (uint32_t)(((uintptr_t)dv + dv_bytes) - (uintptr_t)gi);
+                sceKernelDcacheWritebackRange(gi, (tot_wb + 63u) & ~63u);
+            } else {
+                if (gi_c) sceKernelDcacheWritebackRange(gi, (gi_bytes + 63u) & ~63u);
+                if (dv_c) sceKernelDcacheWritebackRange(dv, (dv_bytes + 63u) & ~63u);
+            }
+            sceGumDrawArray(gu_prim, GU_INDEX_16BIT | GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_NORMAL_32BITF | GU_VERTEX_32BITF | GU_TRANSFORM_3D, count, gi, dv);
+            return;
+        }
+    }
+
+    /* Hardware-lit non-indexed / fallback path */
+    if (use_lit) {
+        int lit_max = 1600;
+        while (off < count) {
+            int chunk = count - off;
+            if (chunk > lit_max) chunk = lit_max;
+            int dv_c = 0;
+            uint32_t dv_bytes = (uint32_t)chunk * (uint32_t)sizeof(GuVertLit);
+            GuVertLit *dv = (GuVertLit *)vtx_pool_alloc(dv_bytes, &dv_c);
+            for (int i = 0; i < chunk; i++) {
+                int idx = idx16 ? (int)idx16[off + i] : (idx8 ? (int)idx8[off + i] : (first + off + i));
+                const uint8_t *vp = vbase + idx * vstr;
+                dv[i].x = read_elem(vp, vtype);
+                dv[i].y = (vsize >= 2) ? read_elem(vp + vsz, vtype) : 0.0f;
+                dv[i].z = (vsize >= 3) ? read_elem(vp + vsz * 2, vtype) : 0.0f;
+                if (tbase) {
+                    const uint8_t *tp = tbase + idx * tstr;
+                    float ru = read_elem(tp, ttype);
+                    float rv = (tsize >= 2) ? read_elem(tp + tsz, ttype) : 0.0f;
+                    if (tex_id) { dv[i].u = ru; dv[i].v = rv; }
+                    else { dv[i].u = tm0 * ru + tm4 * rv + tm12; dv[i].v = tm1 * ru + tm5 * rv + tm13; }
+                } else { dv[i].u = 0.0f; dv[i].v = 0.0f; }
+                if (cbase) {
+                    const uint8_t *cp = cbase + idx * cstr;
+                    uint32_t a = (csize >= 4) ? cp[3] : 255u;
+                    dv[i].col = (a << 24) | ((uint32_t)cp[2] << 16) | ((uint32_t)cp[1] << 8) | cp[0];
+                } else dv[i].col = cur_col;
+                read_normal_3(nbase + idx * nstr, ntype, &dv[i].nx, &dv[i].ny, &dv[i].nz);
+            }
+            if (dv_c) sceKernelDcacheWritebackRange(dv, (dv_bytes + 63u) & ~63u);
+            sceGumDrawArray(gu_prim, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_NORMAL_32BITF | GU_VERTEX_32BITF | GU_TRANSFORM_3D, chunk, 0, dv);
+            off += chunk;
+        }
+        return;
+    }
 
     /* Hardware GU_INDEX_16BIT fast path for 3D indexed meshes (supports GL_FIXED and GL_SHORT!):
      * Converts each shared vertex ONCE instead of 3-4x on CPU AND unlocks PSP GE's hardware vertex cache! */
     if (idx16 && !g_ortho_2d && !g_proj_is_2d && count > 6 && count <= 16384 &&
         vsize == 3 && tbase && tsize == 2 &&
         (vtype == 0x140C || vtype == 0x1402) && (ttype == 0x140C || ttype == 0x1402)) {
+        const int has_p2 = (!g_gl_blend_en && g_gl_tex_en_u[1] &&
+            g_bound_tex_u[1] > 0 && g_bound_tex_u[1] < MAX_GL_TEX &&
+            g_texs[g_bound_tex_u[1]].used && g_texs[g_bound_tex_u[1]].data &&
+            g_arr_tex1.enabled && g_arr_tex1.ptr);
+
+        /* O(1) Pass 1 + Pass 2 static subdivision cache pre-check BEFORE min_i/max_i scan & vertex conversion! */
+        uint32_t h1 = (((uintptr_t)vbase >> 4) ^ ((uintptr_t)tbase >> 3) ^ ((uintptr_t)indices >> 2) ^ (uint32_t)count);
+        SubdivCacheEntry *e1 = &g_subdiv_cache[h1 % SUBDIV_CACHE_SLOTS];
+        int e1_hit = 0;
+        if (e1->used && e1->vbase == vbase && e1->tbase == tbase && e1->indices == indices &&
+            e1->count == count && e1->gu_prim == gu_prim && e1->col == cur_col) {
+            float cvx0, cvy0, cvz0, cvx1;
+            const uint8_t *p0 = vbase + e1->min_i * (uint32_t)vstr;
+            const uint8_t *p1 = p0 + (uint32_t)vstr;
+            if (vtype == 0x1402) {
+                const int16_t *vp0 = (const int16_t *)p0;
+                const int16_t *vp1 = (const int16_t *)p1;
+                cvx0 = (float)vp0[0]; cvy0 = (float)vp0[1]; cvz0 = (float)vp0[2]; cvx1 = (float)vp1[0];
+            } else {
+                const int32_t *vp0 = (const int32_t *)p0;
+                const int32_t *vp1 = (const int32_t *)p1;
+                cvx0 = (float)vp0[0] * inv65536; cvy0 = (float)vp0[1] * inv65536; cvz0 = (float)vp0[2] * inv65536; cvx1 = (float)vp1[0] * inv65536;
+            }
+            if (e1->vx0 == cvx0 && e1->vy0 == cvy0 && e1->vz0 == cvz0 && (e1->vx1 == cvx1 || e1->vx1 == cvx0)) {
+                e1_hit = 1;
+                if (e1->out_cnt > 0) {
+                    if (!has_p2) {
+                        sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, e1->out_cnt, 0, e1->verts);
+                        return;
+                    }
+                    const uint8_t *t1base = (const uint8_t *)g_arr_tex1.ptr;
+                    uint32_t h2 = (((uintptr_t)vbase >> 4) ^ ((uintptr_t)t1base >> 3) ^ ((uintptr_t)indices >> 2) ^ (uint32_t)count);
+                    SubdivCacheEntry *e2 = &g_subdiv_cache[h2 % SUBDIV_CACHE_SLOTS];
+                    if (e2->used && e2->vbase == vbase && e2->tbase == t1base && e2->indices == indices &&
+                        e2->count == count && e2->gu_prim == gu_prim && e2->col == 0xFFFFFFFFu &&
+                        e2->vx0 == cvx0 && e2->vy0 == cvy0 && e2->vz0 == cvz0 && e2->out_cnt > 0) {
+                        sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, e1->out_cnt, 0, e1->verts);
+                        GlTex *lt = &g_texs[g_bound_tex_u[1]];
+                        void *ltptr = vram_get_tex_ptr(g_bound_tex_u[1], lt);
+                        sceGuEnable(GU_TEXTURE_2D);
+                        sceGuTexMode(lt->psm, 0, 0, lt->swizzled ? GU_TRUE : GU_FALSE);
+                        sceGuTexImage(0, lt->w, lt->h, lt->w, ltptr);
+                        if ((uintptr_t)ltptr < 0x08000000u) sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+                        else sceGuTexFilter(GU_NEAREST, GU_NEAREST);
+                        sceGuTexFlush();
+                        sceGuEnable(GU_BLEND);
+                        if (g_tex_env_mode[1] == 0x0104u)      sceGuBlendFunc(GU_ADD, GU_FIX, GU_FIX, 0xFFFFFFFFu, 0xFFFFFFFFu);
+                        else if (g_tex_env_mode[1] == 0x2101u) sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+                        else                                   sceGuBlendFunc(GU_ADD, GU_DST_COLOR, GU_FIX, 0, 0x00000000u);
+                        sceGuDepthMask(GU_TRUE);
+                        if (g_gl_depth_func != 0x203u) sceGuDepthFunc(GU_LEQUAL);
+                        sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, e2->out_cnt, 0, e2->verts);
+                        sceGuDepthMask(g_gl_depth_mask ? GU_FALSE : GU_TRUE);
+                        if (g_gl_depth_func != 0x203u) {
+                            if (g_gl_depth_func == 0x201u) sceGuDepthFunc(GU_LESS);
+                            else if (g_gl_depth_func == 0x207u) sceGuDepthFunc(GU_ALWAYS);
+                            else if (g_gl_depth_func == 0x206u) sceGuDepthFunc(GU_GEQUAL);
+                            else if (g_gl_depth_func == 0x204u) sceGuDepthFunc(GU_GREATER);
+                        }
+                        if (!g_gl_blend_en) sceGuDisable(GU_BLEND);
+                        apply_gl_blend_func(g_gl_blend_src, g_gl_blend_dst);
+                        if (!g_gl_tex_en) sceGuDisable(GU_TEXTURE_2D);
+                        g_last_gu_tex = 0;
+                        return;
+                    }
+                }
+            }
+        }
+
         uint32_t min_i = idx16[0], max_i = idx16[0];
         for (int i = 1; i < count; i++) {
             uint32_t v = idx16[i];
@@ -1031,13 +1347,157 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
         if (span <= 2400u && span < (uint32_t)count) {
             int gi_c = 0, dv_c = 0;
             uint32_t gi_bytes = ((uint32_t)count * 2u + 3u) & ~3u;
-            uint32_t dv_bytes = span * (uint32_t)sizeof(GuVert);
-            uint16_t *gi = (uint16_t *)vtx_pool_alloc(gi_bytes, &gi_c);
+            const uint16_t *gi = NULL;
             if (min_i == 0) {
-                memcpy(gi, idx16, (size_t)count * 2u);
+                gi = idx16;
+                uintptr_t ab = (uintptr_t)idx16 & ~63u;
+                sceKernelDcacheWritebackRange((void *)ab, (((uintptr_t)idx16 - ab) + (uint32_t)count * 2u + 63u) & ~63u);
             } else {
-                for (int i = 0; i < count; i++) gi[i] = (uint16_t)(idx16[i] - min_i);
+                uint16_t *gi_w = (uint16_t *)vtx_pool_alloc(gi_bytes, &gi_c);
+                for (int i = 0; i < count; i++) gi_w[i] = (uint16_t)(idx16[i] - min_i);
+                gi = gi_w;
             }
+
+            /* Native GU_VERTEX_16BIT fast path for non-subdivided GL_SHORT 3D meshes (20B/vert, zero int16->float XYZ!) */
+            int ntris_chk = (gu_prim == GU_TRIANGLES) ? (count / 3) : ((gu_prim == GU_TRIANGLE_STRIP) ? (count - 2) : 0);
+            int known_no_subdiv = (ntris_chk <= 0 || ntris_chk > 160 || (e1_hit && e1->out_cnt == 0));
+            if (known_no_subdiv && vtype == 0x1402 && ttype == 0x1402) {
+                uint32_t dv16_bytes = span * (uint32_t)sizeof(GuVert16);
+                GuVert16 *dv16 = (GuVert16 *)vtx_pool_alloc(dv16_bytes, &dv_c);
+                const int col_fast = (cbase && csize == 4 && (((uintptr_t)cbase | (uintptr_t)cstr) & 3u) == 0);
+                const uint8_t *vp_p = vbase + min_i * (uint32_t)vstr;
+                const uint8_t *tp_p = tbase + min_i * (uint32_t)tstr;
+                if (tex_id && !cbase) {
+                    for (uint32_t k = 0; k < span; k++, vp_p += vstr, tp_p += tstr) {
+                        const int16_t *vp = (const int16_t *)vp_p;
+                        const int16_t *tp = (const int16_t *)tp_p;
+                        dv16[k].u = (float)tp[0]; dv16[k].v = (float)tp[1];
+                        dv16[k].col = cur_col;
+                        dv16[k].x = vp[0]; dv16[k].y = vp[1]; dv16[k].z = vp[2]; dv16[k].pad = 0;
+                    }
+                } else if (tex_id && col_fast) {
+                    const uint8_t *cp_p = cbase + min_i * (uint32_t)cstr;
+                    for (uint32_t k = 0; k < span; k++, vp_p += vstr, tp_p += tstr, cp_p += cstr) {
+                        const int16_t *vp = (const int16_t *)vp_p;
+                        const int16_t *tp = (const int16_t *)tp_p;
+                        dv16[k].u = (float)tp[0]; dv16[k].v = (float)tp[1];
+                        dv16[k].col = *(const uint32_t *)cp_p;
+                        dv16[k].x = vp[0]; dv16[k].y = vp[1]; dv16[k].z = vp[2]; dv16[k].pad = 0;
+                    }
+                } else if (!tex_id && !cbase) {
+                    for (uint32_t k = 0; k < span; k++, vp_p += vstr, tp_p += tstr) {
+                        const int16_t *vp = (const int16_t *)vp_p;
+                        const int16_t *tp = (const int16_t *)tp_p;
+                        float ru = (float)tp[0], rv = (float)tp[1];
+                        dv16[k].u = tm0 * ru + tm4 * rv + tm12;
+                        dv16[k].v = tm1 * ru + tm5 * rv + tm13;
+                        dv16[k].col = cur_col;
+                        dv16[k].x = vp[0]; dv16[k].y = vp[1]; dv16[k].z = vp[2]; dv16[k].pad = 0;
+                    }
+                } else {
+                    for (uint32_t k = 0; k < span; k++, vp_p += vstr, tp_p += tstr) {
+                        const int16_t *vp = (const int16_t *)vp_p;
+                        const int16_t *tp = (const int16_t *)tp_p;
+                        float ru = (float)tp[0], rv = (float)tp[1];
+                        if (tex_id) { dv16[k].u = ru; dv16[k].v = rv; }
+                        else { dv16[k].u = tm0 * ru + tm4 * rv + tm12; dv16[k].v = tm1 * ru + tm5 * rv + tm13; }
+                        if (col_fast) dv16[k].col = *(const uint32_t *)(cbase + (min_i + k) * (uint32_t)cstr);
+                        else if (cbase) {
+                            const uint8_t *cp = cbase + (min_i + k) * (uint32_t)cstr;
+                            uint32_t a = (csize >= 4) ? cp[3] : 255u;
+                            dv16[k].col = (a << 24) | ((uint32_t)cp[2] << 16) | ((uint32_t)cp[1] << 8) | cp[0];
+                        } else dv16[k].col = cur_col;
+                        dv16[k].x = vp[0]; dv16[k].y = vp[1]; dv16[k].z = vp[2]; dv16[k].pad = 0;
+                    }
+                }
+                if (gi_c && dv_c) {
+                    uint32_t tot_wb = (uint32_t)(((uintptr_t)dv16 + dv16_bytes) - (uintptr_t)gi);
+                    sceKernelDcacheWritebackRange(gi, (tot_wb + 63u) & ~63u);
+                } else {
+                    if (gi_c) sceKernelDcacheWritebackRange(gi, (gi_bytes + 63u) & ~63u);
+                    if (dv_c) sceKernelDcacheWritebackRange(dv16, (dv16_bytes + 63u) & ~63u);
+                }
+                static const ScePspFVector3 sc32768 = { 32768.0f, 32768.0f, 32768.0f };
+                int prev_mode = (g_cur_mat_mode == 0x1701) ? GU_PROJECTION : ((g_cur_mat_mode == 0x1702) ? GU_TEXTURE : GU_MODEL);
+                if (prev_mode != GU_MODEL) sceGumMatrixMode(GU_MODEL);
+                sceGumPushMatrix();
+                sceGumScale(&sc32768);
+                sceGumDrawArray(gu_prim, GU_INDEX_16BIT | GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_16BIT | GU_TRANSFORM_3D, count, gi, dv16);
+
+                if (has_p2) {
+                    GlTex *lt = &g_texs[g_bound_tex_u[1]];
+                    void *ltptr = vram_get_tex_ptr(g_bound_tex_u[1], lt);
+                    const uint8_t *t1base = (const uint8_t *)g_arr_tex1.ptr;
+                    int lv_c = 0;
+                    GuVert16 *lv16 = (GuVert16 *)vtx_pool_alloc(dv16_bytes, &lv_c);
+                    int t1sz = elem_bytes(g_arr_tex1.type);
+                    int t1str = g_arr_tex1.stride ? g_arr_tex1.stride : (g_arr_tex1.size * t1sz);
+                    uint32_t t1type = g_arr_tex1.type;
+                    int t1size = g_arr_tex1.size;
+                    int t1_id = g_tex1_mat_ident;
+                    float l0 = g_tex1_mat[0], l1 = g_tex1_mat[1], l4 = g_tex1_mat[4], l5 = g_tex1_mat[5], l12 = g_tex1_mat[12], l13 = g_tex1_mat[13];
+                    if (t1type == 0x1402 && t1size == 2) {
+                        const uint8_t *t1p = t1base + min_i * (uint32_t)t1str;
+                        if (t1_id) {
+                            for (uint32_t k = 0; k < span; k++, t1p += t1str) {
+                                const int16_t *tp = (const int16_t *)t1p;
+                                lv16[k].u = (float)tp[0]; lv16[k].v = (float)tp[1];
+                                lv16[k].col = 0xFFFFFFFFu;
+                                lv16[k].x = dv16[k].x; lv16[k].y = dv16[k].y; lv16[k].z = dv16[k].z; lv16[k].pad = 0;
+                            }
+                        } else {
+                            for (uint32_t k = 0; k < span; k++, t1p += t1str) {
+                                const int16_t *tp = (const int16_t *)t1p;
+                                float ru = (float)tp[0], rv = (float)tp[1];
+                                lv16[k].u = l0 * ru + l4 * rv + l12;
+                                lv16[k].v = l1 * ru + l5 * rv + l13;
+                                lv16[k].col = 0xFFFFFFFFu;
+                                lv16[k].x = dv16[k].x; lv16[k].y = dv16[k].y; lv16[k].z = dv16[k].z; lv16[k].pad = 0;
+                            }
+                        }
+                    } else {
+                        for (uint32_t k = 0; k < span; k++) {
+                            const uint8_t *tp = t1base + (min_i + k) * (uint32_t)t1str;
+                            float ru = (t1type == 0x140C) ? ((float)(*(const int32_t *)tp) * inv65536) : read_elem(tp, t1type);
+                            float rv = (t1size >= 2) ? ((t1type == 0x140C) ? ((float)(*(const int32_t *)(tp + 4)) * inv65536) : read_elem(tp + t1sz, t1type)) : 0.0f;
+                            if (t1_id) { lv16[k].u = ru; lv16[k].v = rv; }
+                            else { lv16[k].u = l0 * ru + l4 * rv + l12; lv16[k].v = l1 * ru + l5 * rv + l13; }
+                            lv16[k].col = 0xFFFFFFFFu;
+                            lv16[k].x = dv16[k].x; lv16[k].y = dv16[k].y; lv16[k].z = dv16[k].z; lv16[k].pad = 0;
+                        }
+                    }
+                    if (lv_c) sceKernelDcacheWritebackRange(lv16, (dv16_bytes + 63u) & ~63u);
+                    sceGuEnable(GU_TEXTURE_2D);
+                    sceGuTexMode(lt->psm, 0, 0, lt->swizzled ? GU_TRUE : GU_FALSE);
+                    sceGuTexImage(0, lt->w, lt->h, lt->w, ltptr);
+                    if ((uintptr_t)ltptr < 0x08000000u) sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+                    else sceGuTexFilter(GU_NEAREST, GU_NEAREST);
+                    sceGuTexFlush();
+                    sceGuEnable(GU_BLEND);
+                    if (g_tex_env_mode[1] == 0x0104u)      sceGuBlendFunc(GU_ADD, GU_FIX, GU_FIX, 0xFFFFFFFFu, 0xFFFFFFFFu);
+                    else if (g_tex_env_mode[1] == 0x2101u) sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
+                    else                                   sceGuBlendFunc(GU_ADD, GU_DST_COLOR, GU_FIX, 0, 0x00000000u);
+                    sceGuDepthMask(GU_TRUE);
+                    if (g_gl_depth_func != 0x203u) sceGuDepthFunc(GU_LEQUAL);
+                    sceGumDrawArray(gu_prim, GU_INDEX_16BIT | GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_16BIT | GU_TRANSFORM_3D, count, gi, lv16);
+                    sceGuDepthMask(g_gl_depth_mask ? GU_FALSE : GU_TRUE);
+                    if (g_gl_depth_func != 0x203u) {
+                        if (g_gl_depth_func == 0x201u) sceGuDepthFunc(GU_LESS);
+                        else if (g_gl_depth_func == 0x207u) sceGuDepthFunc(GU_ALWAYS);
+                        else if (g_gl_depth_func == 0x206u) sceGuDepthFunc(GU_GEQUAL);
+                        else if (g_gl_depth_func == 0x204u) sceGuDepthFunc(GU_GREATER);
+                    }
+                    if (!g_gl_blend_en) sceGuDisable(GU_BLEND);
+                    apply_gl_blend_func(g_gl_blend_src, g_gl_blend_dst);
+                    if (!g_gl_tex_en) sceGuDisable(GU_TEXTURE_2D);
+                    g_last_gu_tex = 0;
+                }
+                sceGumPopMatrix();
+                if (prev_mode != GU_MODEL) sceGumMatrixMode(prev_mode);
+                return;
+            }
+
+            uint32_t dv_bytes = span * (uint32_t)sizeof(GuVert);
             GuVert *dv = (GuVert *)vtx_pool_alloc(dv_bytes, &dv_c);
             if (vtype == 0x1402 && ttype == 0x1402) {
                 const int col_fast = (cbase && csize == 4 && (((uintptr_t)cbase | (uintptr_t)cstr) & 3u) == 0);
@@ -1141,12 +1601,8 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
                     dv[k].x = vx; dv[k].y = vy; dv[k].z = vz;
                 }
             }
-            int has_p2 = (!g_gl_blend_en && g_gl_tex_en_u[1] &&
-                g_bound_tex_u[1] > 0 && g_bound_tex_u[1] < MAX_GL_TEX &&
-                g_texs[g_bound_tex_u[1]].used && g_texs[g_bound_tex_u[1]].data &&
-                g_arr_tex1.enabled && g_arr_tex1.ptr);
             GuVert *sub_dv = NULL;
-            int sub_cnt = build_subdiv_3d(gu_prim, dv, count, gi, has_p2 ? 2 : 1, &sub_dv);
+            int sub_cnt = build_subdiv_3d_cached(vbase, tbase, indices, cur_col, min_i, gu_prim, dv, (int)span, count, gi, has_p2 ? 2 : 1, &sub_dv);
             if (sub_cnt > 0) {
                 sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, sub_cnt, 0, sub_dv);
             } else {
@@ -1167,9 +1623,25 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
                 g_arr_tex1.enabled && g_arr_tex1.ptr) {
                 GlTex *lt = &g_texs[g_bound_tex_u[1]];
                 void *ltptr = vram_get_tex_ptr(g_bound_tex_u[1], lt);
-                int lv_c = 0;
-                GuVert *lv = (GuVert *)vtx_pool_alloc(dv_bytes, &lv_c);
                 const uint8_t *t1base = (const uint8_t *)g_arr_tex1.ptr;
+                GuVert *sub_lv = NULL;
+                int sub_lcnt = 0;
+                /* Fast O(1) pre-check: if Pass 2 subdivided lightmap is already cached, skip ALL vertex/UV conversion! */
+                if (sub_cnt > 0) {
+                    uint32_t h2 = (((uintptr_t)vbase >> 4) ^ ((uintptr_t)t1base >> 3) ^ ((uintptr_t)indices >> 2) ^ (uint32_t)count);
+                    SubdivCacheEntry *e2 = &g_subdiv_cache[h2 % SUBDIV_CACHE_SLOTS];
+                    if (e2->used && e2->vbase == vbase && e2->tbase == t1base && e2->indices == indices &&
+                        e2->count == count && e2->gu_prim == gu_prim && e2->col == 0xFFFFFFFFu &&
+                        e2->vx0 == dv[0].x && e2->vy0 == dv[0].y && e2->vz0 == dv[0].z &&
+                        e2->vx1 == ((span > 1u) ? dv[1].x : dv[0].x) && e2->out_cnt > 0) {
+                        sub_lv = e2->verts;
+                        sub_lcnt = e2->out_cnt;
+                    }
+                }
+                int lv_c = 0;
+                GuVert *lv = NULL;
+                if (sub_lcnt == 0) {
+                lv = (GuVert *)vtx_pool_alloc(dv_bytes, &lv_c);
                 int t1sz = elem_bytes(g_arr_tex1.type);
                 int t1str = g_arr_tex1.stride ? g_arr_tex1.stride : (g_arr_tex1.size * t1sz);
                 uint32_t t1type = g_arr_tex1.type;
@@ -1218,12 +1690,14 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
                         lv[k].z   = dv[k].z;
                     }
                 }
-                GuVert *sub_lv = NULL;
-                int sub_lcnt = (sub_cnt > 0) ? build_subdiv_3d(gu_prim, lv, count, gi, 1, &sub_lv) : 0;
+                sub_lcnt = (sub_cnt > 0) ? build_subdiv_3d_cached(vbase, t1base, indices, 0xFFFFFFFFu, min_i, gu_prim, lv, (int)span, count, gi, 1, &sub_lv) : 0;
                 if (sub_lcnt == 0 && lv_c) sceKernelDcacheWritebackRange(lv, (dv_bytes + 63u) & ~63u);
+                }
                 sceGuEnable(GU_TEXTURE_2D);
                 sceGuTexMode(lt->psm, 0, 0, lt->swizzled ? GU_TRUE : GU_FALSE);
                 sceGuTexImage(0, lt->w, lt->h, lt->w, ltptr);
+                if ((uintptr_t)ltptr < 0x08000000u) sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+                else sceGuTexFilter(GU_NEAREST, GU_NEAREST);
                 sceGuTexFlush();
                 sceGuEnable(GU_BLEND);
                 if (g_tex_env_mode[1] == 0x0104u) {
@@ -1557,7 +2031,7 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
             g_texs[g_bound_tex_u[1]].used && g_texs[g_bound_tex_u[1]].data &&
             g_arr_tex1.enabled && g_arr_tex1.ptr);
         GuVert *sub_dv2 = NULL;
-        int sub_cnt2 = (!g_ortho_2d && !g_proj_is_2d && !map_clip) ? build_subdiv_3d(gu_prim, dv, chunk, NULL, has_p2_nonidx ? 2 : 1, &sub_dv2) : 0;
+        int sub_cnt2 = (!g_ortho_2d && !g_proj_is_2d && !map_clip) ? build_subdiv_3d_cached(vbase, tbase, indices, cur_col, 0u, gu_prim, dv, chunk, chunk, NULL, has_p2_nonidx ? 2 : 1, &sub_dv2) : 0;
         if (sub_cnt2 > 0) {
             sceGumDrawArray(GU_TRIANGLES, GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D, sub_cnt2, 0, sub_dv2);
         } else {
@@ -1637,11 +2111,13 @@ static void emit_gl_draw(uint32_t mode, int count, const void *indices, uint32_t
                 }
             }
             GuVert *sub_lv2 = NULL;
-            int sub_lcnt2 = (sub_cnt2 > 0) ? build_subdiv_3d(gu_prim, lv, chunk, NULL, 1, &sub_lv2) : 0;
+            int sub_lcnt2 = (sub_cnt2 > 0) ? build_subdiv_3d_cached(vbase, t1base, indices, 0xFFFFFFFFu, 0u, gu_prim, lv, chunk, chunk, NULL, 1, &sub_lv2) : 0;
             if (sub_lcnt2 == 0 && lv_c) sceKernelDcacheWritebackRange(lv, (dv_bytes + 63u) & ~63u);
             sceGuEnable(GU_TEXTURE_2D);
             sceGuTexMode(lt->psm, 0, 0, lt->swizzled ? GU_TRUE : GU_FALSE);
             sceGuTexImage(0, lt->w, lt->h, lt->w, ltptr);
+            if ((uintptr_t)ltptr < 0x08000000u) sceGuTexFilter(GU_LINEAR, GU_LINEAR);
+            else sceGuTexFilter(GU_NEAREST, GU_NEAREST);
             sceGuTexFlush();
             sceGuEnable(GU_BLEND);
             if (g_tex_env_mode[1] == 0x0104u) {
@@ -1792,6 +2268,7 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                         sv[0].u = u0; sv[0].v = v0; sv[0].col = 0xFFFFFFFFu; sv[0].x = scx - hs; sv[0].y = scy - hs; sv[0].z = 0.0f;
                         sv[1].u = u1; sv[1].v = v1; sv[1].col = 0xFFFFFFFFu; sv[1].x = scx + hs; sv[1].y = scy + hs; sv[1].z = 0.0f;
                         sceGuScissor(0, 0, SCR_WIDTH, SCR_HEIGHT);
+                        sync_gu_lighting(0, 0);
                         sceGuDisable(GU_DEPTH_TEST);
                         sceGuDisable(GU_CULL_FACE);
                         sceGuDisable(GU_ALPHA_TEST);
@@ -1809,7 +2286,9 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                 }
                 menu_bg_sync_before_2d();
                 sceGuFinish();
+                uint32_t ts = sceKernelGetSystemTimeLow();
                 sceGuSync(0, 0);
+                g_prof_sync_us += sceKernelGetSystemTimeLow() - ts;
                 u64 now = 0;
                 sceRtcGetCurrentTick(&now);
                 u32 res = sceRtcGetTickResolution();
@@ -1818,12 +2297,50 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                 if (s_last_swap != 0 && frame_ms < 15u) {
                     sceDisplayWaitVblankStart();
                 }
+                if (g_vram_misses_frame >= 4u && (g_frame_num - g_vram_last_reset_frame) >= 240u) {
+                    vram_cache_reset();
+                    subdiv_cache_reset();
+                    g_vram_last_reset_frame = g_frame_num;
+                }
+                g_vram_misses_frame = 0;
                 sceGuSwapBuffers();
+                g_cur_fb_idx ^= 1;
                 g_vtx_pool_off = 0;
                 sceRtcGetCurrentTick(&s_last_swap);
-                g_cur_fb_idx ^= 1;
                 sceGuStart(GU_DIRECT, g_gu_list);
+                g_gu_started = 1;
                 apply_gu_scissor();
+                /* Periodic PERF log every 120 frames for real PSP-2000 profiling */
+                {
+                    static u64 s_perf_t0 = 0;
+                    static uint32_t s_perf_sync0 = 0, s_perf_gles0 = 0, s_perf_vm0 = 0, s_perf_draws = 0, s_perf_verts = 0;
+                    static uint64_t s_perf_interp0 = 0;
+                    s_perf_draws += g_frame_draws;
+                    s_perf_verts += g_frame_verts;
+                    if (s_perf_t0 == 0) s_perf_t0 = now;
+                    else if ((g_frame_num == 30u || (g_frame_num % 120u) == 0u) && res > 0) {
+                        uint32_t win = (g_frame_num == 30u) ? 30u : 120u;
+                        double dt = (double)(now - s_perf_t0) / (double)res;
+                        double fps = (dt > 0.0) ? ((double)win / dt) : 0.0;
+                        double tot_ms = (dt * 1000.0) / (double)win;
+                        double sync_ms = (double)(g_prof_sync_us - s_perf_sync0) / ((double)win * 1000.0);
+                        double gles_ms = (double)(g_prof_gles_us - s_perf_gles0) / ((double)win * 1000.0);
+                        double game_ms = tot_ms - sync_ms - gles_ms;
+                        if (game_ms < 0.0) game_ms = 0.0;
+                        uint32_t vm_f = (g_prof_vram_misses - s_perf_vm0) / win;
+                        uint32_t interp_f = (uint32_t)((g_prof_interp_insns - s_perf_interp0) / (uint64_t)win);
+                        recomp_log("PERF: frame=%u fps=%.1f | tot=%.1fms (game=%.1f gles=%.1f sync=%.1f) | interp=%u/f | draws=%u/f verts=%u/f vm=%u/f\n",
+                                   g_frame_num, fps, tot_ms, game_ms, gles_ms, sync_ms, interp_f,
+                                   s_perf_draws / win, s_perf_verts / win, vm_f);
+                        s_perf_t0 = now;
+                        s_perf_sync0 = g_prof_sync_us;
+                        s_perf_gles0 = g_prof_gles_us;
+                        s_perf_vm0 = g_prof_vram_misses;
+                        s_perf_interp0 = g_prof_interp_insns;
+                        s_perf_draws = 0;
+                        s_perf_verts = 0;
+                    }
+                }
             }
             if (!g_menu_skip_3d) g_last_3d_draws = g_frame_draws;
             g_frame_draws = 0;
@@ -2165,7 +2682,8 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             if (r0 == 0x0DE1) {
                 uint32_t u = g_active_tex & 1u;
                 g_gl_tex_en_u[u] = (uint32_t)en;
-                if (u == 0u) st = GU_TEXTURE_2D;
+                if (u == 0u) { if (en) sceGuEnable(GU_TEXTURE_2D); else sceGuDisable(GU_TEXTURE_2D); update_auto_alpha_test(); }
+                return 1;
             }
             else if (r0 == 0x0B71) {
                 g_gl_depth_en = (uint32_t)en;
@@ -2173,18 +2691,29 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                 else sceGuDisable(GU_DEPTH_TEST);
                 return 1;
             }
-            else if (r0 == 0x0BE2) { st = GU_BLEND; g_gl_blend_en = (uint32_t)en; }
-            else if (r0 == 0x0BC0) { st = GU_ALPHA_TEST; g_gl_alpha_en = (uint32_t)en; }
+            else if (r0 == 0x0BE2) { g_gl_blend_en = (uint32_t)en; if (en) sceGuEnable(GU_BLEND); else sceGuDisable(GU_BLEND); update_auto_alpha_test(); return 1; }
+            else if (r0 == 0x0BC0) { g_gl_alpha_en = (uint32_t)en; g_auto_alpha_active = 0; if (en) sceGuEnable(GU_ALPHA_TEST); else { sceGuDisable(GU_ALPHA_TEST); update_auto_alpha_test(); } return 1; }
             else if (r0 == 0x0B44) st = -1; /* Keep cull disabled until winding is verified */
             else if (r0 == 0x0B60) {
                 g_fog_en = (uint32_t)en;
                 sceGuDisable(GU_FOG);
                 return 1;
             }
+            else if (r0 == 0x0B50) { g_gl_lighting_en = (uint32_t)en; if (!en) sync_gu_lighting(0, 0); return 1; }
+            else if (r0 == 0x0B57) { g_gl_color_mat_en = (uint32_t)en; return 1; }
+            else if (r0 >= 0x4000u && r0 < 0x4004u) {
+                uint32_t li = r0 - 0x4000u;
+                g_gl_light_en[li] = (uint32_t)en;
+                if (en) sceGuEnable(GU_LIGHT0 + (int)li);
+                else sceGuDisable(GU_LIGHT0 + (int)li);
+                return 1;
+            }
             else if (r0 == 0x0C11) {
                 g_scissor_en = en;
                 apply_gu_scissor();
-                sceGuEnable(GU_SCISSOR_TEST);
+                sceGuDisable(GU_LIGHTING);
+    g_gu_lighting_active = 0;
+    sceGuEnable(GU_SCISSOR_TEST);
                 return 1;
             }
             if (st >= 0) { if (en) sceGuEnable(st); else sceGuDisable(st); }
@@ -2217,6 +2746,7 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             g_gl_blend_src = r0;
             g_gl_blend_dst = r1;
             apply_gl_blend_func(r0, r1);
+            update_auto_alpha_test();
             return 1;
         }
         case IMP_glAlphaFuncx: {
@@ -2253,8 +2783,10 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                 uint32_t id = ids[k];
                 if (id > 0 && id < MAX_GL_TEX && g_texs[id].used) {
                     if (g_last_gu_tex == id) g_last_gu_tex = 0;
+                    if (g_texs[id].data) {
+                        free(g_texs[id].data);
+                    }
                     vram_cache_invalidate(id);
-                    free(g_texs[id].data);
                     memset(&g_texs[id], 0, sizeof(GlTex));
                     g_texs[id].vram_slot = -1;
                 }
@@ -2282,8 +2814,10 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             }
             GlTex *t = &g_texs[cur_tex];
             if (g_last_gu_tex == cur_tex) g_last_gu_tex = 0;
+            if (t->data) {
+                free(t->data);
+            }
             vram_cache_invalidate(cur_tex);
-            free(t->data);
             t->w = (uint16_t)pw; t->h = (uint16_t)ph;
             t->orig_w = (uint16_t)w; t->orig_h = (uint16_t)h;
             t->psm = GU_PSM_4444;
@@ -2302,61 +2836,77 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             if (px) {
                 uint32_t dsz = pw * ph * 2u;
                 int bpp = tex_bpp(fmt, type);
-                int can_swiz = (pw >= 16u && ph >= 8u && dsz >= 2048u && !(w <= 64u && h <= 64u));
-                uint64_t thash = can_swiz ? tc_hash_tex(w, h, fmt, type, px, (uint32_t)bpp) : 0ULL;
-                if (can_swiz && tc_lookup(thash, (uint16_t)pw, (uint16_t)ph, t->data, dsz)) {
-                    t->swizzled = 1;
-                    sceKernelDcacheWritebackRange(t->data, alloc_sz);
-                    return 1;
-                }
+                /* Allow <=64x64 textures & lightmaps into 1.25MB VRAM (only skip [OK] button icons below!) */
+                int can_swiz = (pw >= 16u && ph >= 8u && dsz >= 512u);
                 uint16_t *dst = (uint16_t *)t->data;
                 if (w < pw || h < ph) memset(dst, 0, pw * ph * 2);
                 uint32_t dst_w = (w > pw) ? pw : w;
                 uint32_t dst_h = (h > ph) ? ph : h;
-                uint32_t step_x = (w > pw) ? ((w << 16) / pw) : (1u << 16);
-                uint32_t step_y = (h > ph) ? ((h << 16) / ph) : (1u << 16);
-                /* Format-specialized, zero-division inner loops (5x-8x faster texture upload on PSP!) */
-                if (type == 0x1401 && fmt == 0x1907) { /* RGB888 (most common) */
-                    uint32_t sy_fp = 0;
-                    for (uint32_t y = 0; y < dst_h; y++, sy_fp += step_y) {
-                        const uint8_t *row = px + (sy_fp >> 16) * w * 3u;
-                        uint16_t *drow = dst + y * pw;
-                        uint32_t sx_fp = 0;
-                        for (uint32_t x = 0; x < dst_w; x++, sx_fp += step_x) {
-                            const uint8_t *s = row + (sx_fp >> 16) * 3u;
-                            drow[x] = (uint16_t)(0xF000u | ((s[0] >> 4) & 0xFu) | (((s[1] >> 4) & 0xFu) << 4) | (((s[2] >> 4) & 0xFu) << 8));
-                        }
+                /* Ultra-fast 1:1 linear upload path for power-of-2 textures (95%+ of game textures!) */
+                if (w == pw && h == ph && type == 0x1401 && fmt == 0x1907) {
+                    const uint8_t *s = px;
+                    uint32_t n = pw * ph;
+                    for (uint32_t i = 0; i < n; i++, s += 3) {
+                        dst[i] = (uint16_t)(0xF000u | ((s[0] >> 4) & 0xFu) | (((s[1] >> 4) & 0xFu) << 4) | (((s[2] >> 4) & 0xFu) << 8));
                     }
-                } else if (type == 0x1401 && fmt == 0x1908) { /* RGBA8888 */
-                    uint32_t sy_fp = 0;
-                    for (uint32_t y = 0; y < dst_h; y++, sy_fp += step_y) {
-                        const uint8_t *row = px + (sy_fp >> 16) * w * 4u;
-                        uint16_t *drow = dst + y * pw;
-                        uint32_t sx_fp = 0;
-                        for (uint32_t x = 0; x < dst_w; x++, sx_fp += step_x) {
-                            const uint8_t *s = row + (sx_fp >> 16) * 4u;
-                            drow[x] = (uint16_t)(((s[0] >> 4) & 0xFu) | (((s[1] >> 4) & 0xFu) << 4) | (((s[2] >> 4) & 0xFu) << 8) | (((s[3] >> 4) & 0xFu) << 12));
-                        }
+                } else if (w == pw && h == ph && type == 0x1401 && fmt == 0x1908) {
+                    const uint8_t *s = px;
+                    uint32_t n = pw * ph;
+                    for (uint32_t i = 0; i < n; i++, s += 4) {
+                        dst[i] = (uint16_t)(((s[0] >> 4) & 0xFu) | (((s[1] >> 4) & 0xFu) << 4) | (((s[2] >> 4) & 0xFu) << 8) | (((s[3] >> 4) & 0xFu) << 12));
                     }
-                } else if (type == 0x8033) { /* RGBA4444 */
-                    uint32_t sy_fp = 0;
-                    for (uint32_t y = 0; y < dst_h; y++, sy_fp += step_y) {
-                        const uint16_t *row = (const uint16_t *)px + (sy_fp >> 16) * w;
-                        uint16_t *drow = dst + y * pw;
-                        uint32_t sx_fp = 0;
-                        for (uint32_t x = 0; x < dst_w; x++, sx_fp += step_x) {
-                            uint16_t v = row[sx_fp >> 16];
-                            drow[x] = (uint16_t)(((v >> 12) & 0xFu) | (((v >> 8) & 0xFu) << 4) | (((v >> 4) & 0xFu) << 8) | ((v & 0xFu) << 12));
-                        }
+                } else if (w == pw && h == ph && type == 0x8033) {
+                    const uint16_t *s = (const uint16_t *)px;
+                    uint32_t n = pw * ph;
+                    for (uint32_t i = 0; i < n; i++) {
+                        uint16_t v = s[i];
+                        dst[i] = (uint16_t)(((v >> 12) & 0xFu) | (((v >> 8) & 0xFu) << 4) | (((v >> 4) & 0xFu) << 8) | ((v & 0xFu) << 12));
                     }
                 } else {
-                    uint32_t sy_fp = 0;
-                    for (uint32_t y = 0; y < dst_h; y++, sy_fp += step_y) {
-                        const uint8_t *row = px + (sy_fp >> 16) * w * (uint32_t)bpp;
-                        uint16_t *drow = dst + y * pw;
-                        uint32_t sx_fp = 0;
-                        for (uint32_t x = 0; x < dst_w; x++, sx_fp += step_x) {
-                            drow[x] = decode_texel_4444(row + (sx_fp >> 16) * (uint32_t)bpp, fmt, type);
+                    uint32_t step_x = (w > pw) ? ((w << 16) / pw) : (1u << 16);
+                    uint32_t step_y = (h > ph) ? ((h << 16) / ph) : (1u << 16);
+                    if (type == 0x1401 && fmt == 0x1907) { /* RGB888 */
+                        uint32_t sy_fp = 0;
+                        for (uint32_t y = 0; y < dst_h; y++, sy_fp += step_y) {
+                            const uint8_t *row = px + (sy_fp >> 16) * w * 3u;
+                            uint16_t *drow = dst + y * pw;
+                            uint32_t sx_fp = 0;
+                            for (uint32_t x = 0; x < dst_w; x++, sx_fp += step_x) {
+                                const uint8_t *s = row + (sx_fp >> 16) * 3u;
+                                drow[x] = (uint16_t)(0xF000u | ((s[0] >> 4) & 0xFu) | (((s[1] >> 4) & 0xFu) << 4) | (((s[2] >> 4) & 0xFu) << 8));
+                            }
+                        }
+                    } else if (type == 0x1401 && fmt == 0x1908) { /* RGBA8888 */
+                        uint32_t sy_fp = 0;
+                        for (uint32_t y = 0; y < dst_h; y++, sy_fp += step_y) {
+                            const uint8_t *row = px + (sy_fp >> 16) * w * 4u;
+                            uint16_t *drow = dst + y * pw;
+                            uint32_t sx_fp = 0;
+                            for (uint32_t x = 0; x < dst_w; x++, sx_fp += step_x) {
+                                const uint8_t *s = row + (sx_fp >> 16) * 4u;
+                                drow[x] = (uint16_t)(((s[0] >> 4) & 0xFu) | (((s[1] >> 4) & 0xFu) << 4) | (((s[2] >> 4) & 0xFu) << 8) | (((s[3] >> 4) & 0xFu) << 12));
+                            }
+                        }
+                    } else if (type == 0x8033) { /* RGBA4444 */
+                        uint32_t sy_fp = 0;
+                        for (uint32_t y = 0; y < dst_h; y++, sy_fp += step_y) {
+                            const uint16_t *row = (const uint16_t *)px + (sy_fp >> 16) * w;
+                            uint16_t *drow = dst + y * pw;
+                            uint32_t sx_fp = 0;
+                            for (uint32_t x = 0; x < dst_w; x++, sx_fp += step_x) {
+                                uint16_t v = row[sx_fp >> 16];
+                                drow[x] = (uint16_t)(((v >> 12) & 0xFu) | (((v >> 8) & 0xFu) << 4) | (((v >> 4) & 0xFu) << 8) | ((v & 0xFu) << 12));
+                            }
+                        }
+                    } else {
+                        uint32_t sy_fp = 0;
+                        for (uint32_t y = 0; y < dst_h; y++, sy_fp += step_y) {
+                            const uint8_t *row = px + (sy_fp >> 16) * w * (uint32_t)bpp;
+                            uint16_t *drow = dst + y * pw;
+                            uint32_t sx_fp = 0;
+                            for (uint32_t x = 0; x < dst_w; x++, sx_fp += step_x) {
+                                drow[x] = decode_texel_4444(row + (sx_fp >> 16) * (uint32_t)bpp, fmt, type);
+                            }
                         }
                     }
                 }
@@ -2380,16 +2930,10 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                         t->is_ok_btn = 1;
                     }
                 }
-                /* Swizzle static textures into PSP hardware 16x8-byte blocks + persist to data/texcache.bin */
-                if (can_swiz) {
-                    uint8_t *tmp_sw = (uint8_t *)malloc(dsz);
-                    if (tmp_sw) {
-                        swizzle_psp_16(tmp_sw, (const uint8_t *)t->data, pw, ph);
-                        memcpy(t->data, tmp_sw, dsz);
-                        free(tmp_sw);
-                        t->swizzled = 1;
-                        tc_store(thash, (uint16_t)pw, (uint16_t)ph, t->data, dsz);
-                    }
+                /* Fast L1-cached 8-row in-place PSP swizzle (0 malloc, 0 Memory Stick I/O!) */
+                if (can_swiz && !t->is_ok_btn) {
+                    swizzle_psp_16_inplace((uint8_t *)t->data, pw, ph);
+                    t->swizzled = 1;
                 }
                 sceKernelDcacheWritebackRange(t->data, alloc_sz);
             } else {
@@ -2572,17 +3116,78 @@ int gles_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                 g_tex_env_mode[g_active_tex & 1u] = r2;
             }
             return 1;
+        case IMP_glLightModelx:
+            return 1;
+        case IMP_glLightModelxv:
+            if (r0 == 0x0B53u && r1) {
+                ensure_gu_started();
+                g_light_model_amb = fx4_to_abgr((const int32_t *)r1);
+                sceGuAmbient(g_light_model_amb);
+            }
+            return 1;
+        case IMP_glLightxv: {
+            int li = (int)(r0 - 0x4000u);
+            if (li < 0 || li >= 4 || !r2) return 1;
+            ensure_gu_started();
+            const int32_t *p = (const int32_t *)r2;
+            if (r1 == 0x1200u) {
+                sceGuLightColor(li, GU_AMBIENT, fx4_to_abgr(p));
+            } else if (r1 == 0x1201u) {
+                sceGuLightColor(li, GU_DIFFUSE, fx4_to_abgr(p));
+            } else if (r1 == 0x1202u) {
+                sceGuLightColor(li, GU_SPECULAR, fx4_to_abgr(p));
+            } else if (r1 == 0x1203u) {
+                float lx = fx2f(p[0]), ly = fx2f(p[1]), lz = fx2f(p[2]), lw = fx2f(p[3]);
+                ScePspFMatrix4 mv;
+                int prev_mode = (g_cur_mat_mode == 0x1701) ? GU_PROJECTION : ((g_cur_mat_mode == 0x1702) ? GU_TEXTURE : GU_MODEL);
+                if (prev_mode != GU_MODEL) sceGumMatrixMode(GU_MODEL);
+                sceGumStoreMatrix(&mv);
+                if (prev_mode != GU_MODEL) sceGumMatrixMode(prev_mode);
+                float ex = mv.x.x * lx + mv.y.x * ly + mv.z.x * lz + mv.w.x * lw;
+                float ey = mv.x.y * lx + mv.y.y * ly + mv.z.y * lz + mv.w.y * lw;
+                float ez = mv.x.z * lx + mv.y.z * ly + mv.z.z * lz + mv.w.z * lw;
+                int ltype = (lw == 0.0f) ? GU_DIRECTIONAL : GU_POINTLIGHT;
+                if (ltype == GU_DIRECTIONAL) {
+                    float len = sqrtf(ex * ex + ey * ey + ez * ez);
+                    if (len > 1e-6f) { float inv = 1.0f / len; ex *= inv; ey *= inv; ez *= inv; }
+                }
+                ScePspFVector3 v = { ex, ey, ez };
+                sceGuLight(li, ltype, GU_DIFFUSE_AND_SPECULAR, &v);
+            } else if (r1 == 0x1207u) {
+                g_light_atten[li][0] = fx2f(p[0]);
+                sceGuLightAtt(li, g_light_atten[li][0], g_light_atten[li][1], g_light_atten[li][2]);
+            } else if (r1 == 0x1208u) {
+                g_light_atten[li][1] = fx2f(p[0]);
+                sceGuLightAtt(li, g_light_atten[li][0], g_light_atten[li][1], g_light_atten[li][2]);
+            } else if (r1 == 0x1209u) {
+                g_light_atten[li][2] = fx2f(p[0]);
+                sceGuLightAtt(li, g_light_atten[li][0], g_light_atten[li][1], g_light_atten[li][2]);
+            }
+            return 1;
+        }
+        case IMP_glMaterialx:
+            if (r1 == 0x1601u) {
+                ensure_gu_started();
+                sceGuSpecular(fx2f((int32_t)r2));
+            }
+            return 1;
+        case IMP_glMaterialxv: {
+            if (!r2) return 1;
+            const int32_t *p = (const int32_t *)r2;
+            if (r1 == 0x1200u) g_mat_amb = fx4_to_abgr(p);
+            else if (r1 == 0x1201u) g_mat_diff = fx4_to_abgr(p);
+            else if (r1 == 0x1602u) { g_mat_amb = g_mat_diff = fx4_to_abgr(p); }
+            else if (r1 == 0x1202u) g_mat_spec = fx4_to_abgr(p);
+            else if (r1 == 0x1600u) g_mat_emis = fx4_to_abgr(p);
+            else if (r1 == 0x1601u) { ensure_gu_started(); sceGuSpecular(fx2f(p[0])); }
+            return 1;
+        }
         /* ---- Remaining GLES 1.1 / stubbed GLES2 calls ---- */
         case IMP_glTexParameteri:
         case IMP_glTexParameterx:
         case IMP_glColorMask:
         case IMP_glCullFace:
         case IMP_glHint:
-        case IMP_glLightModelx:
-        case IMP_glLightModelxv:
-        case IMP_glLightxv:
-        case IMP_glMaterialx:
-        case IMP_glMaterialxv:
         case IMP_glPixelStorei:
         case IMP_glPolygonOffsetx:
         case IMP_glReadPixels:

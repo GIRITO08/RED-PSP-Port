@@ -1,22 +1,31 @@
 param(
-    [string]$OutDir = "d:\PROYECTOS\psp2\psp_recomp\build"
+    [string]$OutDir = ""
 )
 
 $ErrorActionPreference = "Stop"
-$PSPDEV = "d:\PROYECTOS\psp2\toolchain\pspdev"
+$RecompRoot = $PSScriptRoot
+if ([string]::IsNullOrEmpty($RecompRoot)) {
+    $RecompRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+}
+$ProjRoot = Split-Path -Parent $RecompRoot
+if ([string]::IsNullOrEmpty($OutDir)) {
+    $OutDir = Join-Path $RecompRoot "build"
+}
+$PSPDEV = Join-Path $ProjRoot "toolchain\pspdev"
 $PSPSDK = "$PSPDEV\psp\sdk"
 $env:PSPDEV = $PSPDEV
 $env:PATH = "$PSPDEV\bin;$PSPDEV\psp\bin;$env:PATH"
 
+$SrcRoot = Join-Path $RecompRoot "src"
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
-$SrcFiles = Get-ChildItem "d:\PROYECTOS\psp2\psp_recomp\src\*.c" | ForEach-Object { $_.FullName }
+$SrcFiles = Get-ChildItem "$SrcRoot\*.c" | ForEach-Object { $_.FullName }
 $Objs = @()
 
 $CFlags = @(
     "-I$PSPSDK\include",
     "-I$PSPDEV\psp\include",
-    "-Id:\PROYECTOS\psp2\psp_recomp\src",
+    "-I$SrcRoot",
     "-O3", "-ffast-math", "-fomit-frame-pointer", "-fno-strict-aliasing", "-G0", "-Wall", "-Wextra", "-Wno-unused-parameter",
     "-D_PSP_FW_VERSION=600"
 )
@@ -30,17 +39,17 @@ foreach ($src in $SrcFiles) {
     $Objs += $obj
 }
 
-$GenDir = "d:\PROYECTOS\psp2\psp_recomp\src\gen"
+$GenDir = Join-Path $SrcRoot "gen"
 if (Test-Path $GenDir) {
     $GenCFlags = @(
-        "-I$PSPSDK\include",
-        "-I$PSPDEV\psp\include",
-        "-Id:\PROYECTOS\psp2\psp_recomp\src",
-        "-Id:\PROYECTOS\psp2\psp_recomp\src\gen",
-        "-Os", "-fomit-frame-pointer", "-fno-strict-aliasing", "-G0", "-Wno-unused-variable", "-Wno-unused-label", "-Wno-unused-parameter", "-Wno-stringop-overflow",
+        "-I`"$PSPSDK\include`"",
+        "-I`"$PSPDEV\psp\include`"",
+        "-I`"$SrcRoot`"",
+        "-I`"$GenDir`"",
+        "-Os", "-ffast-math", "-fomit-frame-pointer", "-fno-strict-aliasing", "-G0", "-Wno-unused-variable", "-Wno-unused-label", "-Wno-unused-parameter", "-Wno-stringop-overflow",
         "-D_PSP_FW_VERSION=600"
     )
-    $HdrTime = (Get-Item "d:\PROYECTOS\psp2\psp_recomp\src\recomp_helpers.h").LastWriteTime
+    $HdrTime = (Get-Item "$SrcRoot\recomp_helpers.h").LastWriteTime
     $GenFiles = Get-ChildItem "$GenDir\*.c" | Sort-Object Name
     $NeedCompile = @()
     foreach ($gf in $GenFiles) {
@@ -68,8 +77,8 @@ if (Test-Path $GenDir) {
                     Start-Sleep -Milliseconds 150
                 }
             }
-            $optFlag = if ($item.Base -in @("recomp_hot", "recomp_021", "recomp_022", "recomp_023")) { "-O3" } elseif ($item.Base -in @("recomp_001", "recomp_002", "recomp_003", "recomp_004", "recomp_005", "recomp_006", "recomp_007", "recomp_018", "recomp_019", "recomp_020", "recomp_024")) { "-O2" } else { "-Os" }
-            $argArr = ($GenCFlags | ForEach-Object { if ($_ -eq "-Os") { $optFlag } else { $_ } }) + @("-c", $item.Src, "-o", $item.Obj)
+            $optFlag = if ($item.Base -eq "recomp_hot") { "-O3" } else { "-Os" }
+            $argArr = ($GenCFlags | ForEach-Object { if ($_ -eq "-Os") { $optFlag } else { $_ } }) + @("-c", "`"$($item.Src)`"", "-o", "`"$($item.Obj)`"")
             $proc = Start-Process -FilePath "$PSPDEV\bin\psp-gcc.exe" -ArgumentList $argArr -NoNewWindow -PassThru
             $null = $proc.Handle
             $Running += [PSCustomObject]@{ Proc = $proc; Item = $item }
@@ -112,14 +121,19 @@ if ($LASTEXITCODE -ne 0) { throw "psp-prxgen failed" }
 & "$PSPDEV\bin\mksfoex.exe" -d MEMSIZE=1 "Resident Evil: Degeneration PSP Edition" $Sfo
 if ($LASTEXITCODE -ne 0) { throw "mksfoex failed" }
 
-$Icon = "d:\PROYECTOS\psp2\img\ICON0.PNG"
-$Pic1 = "d:\PROYECTOS\psp2\img\PIC1.PNG"
-$Snd0 = "d:\PROYECTOS\psp2\img\SND0.at3"
+$Icon = Join-Path $ProjRoot "img\ICON0.PNG"
+$Pic1 = Join-Path $ProjRoot "img\PIC1.PNG"
+$Snd0 = Join-Path $ProjRoot "img\SND0.at3"
 if (!(Test-Path $Icon)) { $Icon = "NULL" }
 if (!(Test-Path $Pic1)) { $Pic1 = "NULL" }
 if (!(Test-Path $Snd0)) { $Snd0 = "NULL" }
 & "$PSPDEV\bin\pack-pbp.exe" $Eboot $Sfo $Icon NULL NULL $Pic1 $Snd0 $Prx NULL
 if ($LASTEXITCODE -ne 0) { throw "pack-pbp failed" }
 
+$RelEboot = Join-Path $ProjRoot "release\RE_DEGENERATION\EBOOT.PBP"
+if (Test-Path (Split-Path -Parent $RelEboot)) {
+    Copy-Item -Path $Eboot -Destination $RelEboot -Force
+}
+
 $sz = (Get-Item $Eboot).Length
-Write-Host "SUCCESS! Built $Eboot ($sz bytes)"
+Write-Host "SUCCESS! Built $Eboot ($sz bytes) -> $RelEboot"

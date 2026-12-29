@@ -14,9 +14,9 @@
 #include <stdarg.h>
 #include <ctype.h>
 
-/* ---- File handle abstraction (fast 256 KB buffered PSP files, memory files, and Derbh user FS!) ---- */
+/* ---- File handle abstraction (fast 512 KB buffered PSP files, memory files, and Derbh user FS!) ---- */
 #define MAX_OPEN_FILES 32
-#define FILE_BUF_SIZE  (256 * 1024)
+#define FILE_BUF_SIZE  (512 * 1024)
 typedef struct {
     int used;
     int is_mem;
@@ -25,8 +25,10 @@ typedef struct {
     SceUID fd;
     int is_write;
     uint8_t *buf;
+    uint32_t buf_cap;
     uint32_t buf_file_off;
     uint32_t buf_len;
+    uint32_t fd_pos;
     uint32_t file_pos;
     uint32_t file_size;
     uint32_t read_calls;
@@ -42,23 +44,25 @@ static uint32_t fast_file_read(S3eFileSlot *s, uint8_t *dst, uint32_t bytes) {
     s->read_calls++;
     if (!s->buf) {
         int rd = sceIoRead(s->fd, dst, bytes);
-        if (rd > 0) { s->file_pos += (uint32_t)rd; return (uint32_t)rd; }
+        if (rd > 0) { s->file_pos += (uint32_t)rd; s->fd_pos += (uint32_t)rd; return (uint32_t)rd; }
         return 0;
     }
     uint32_t done = 0;
     while (done < bytes && s->file_pos < s->file_size) {
-            if (s->file_pos < s->buf_file_off || s->file_pos >= s->buf_file_off + s->buf_len) {
+        if (s->file_pos < s->buf_file_off || s->file_pos >= s->buf_file_off + s->buf_len) {
+            if (s->fd_pos != s->file_pos) {
                 sceIoLseek(s->fd, s->file_pos, PSP_SEEK_SET);
-                int rd = sceIoRead(s->fd, s->buf, FILE_BUF_SIZE);
-                s->buf_file_off = s->file_pos;
-                s->buf_len = (rd > 0) ? (uint32_t)rd : 0;
-                if (s->buf_len == 0) break;
-                /* Update smooth boot preload bar while streaming big initial packs */
-                if (s->file_size > 1000000u && strstr(s->path, "fixed_wav")) {
-                    int p = 35 + (int)((uint64_t)s->file_pos * 60u / s->file_size);
-                    gles_boot_progress(p, "PRECARGANDO AUDIOS Y TEXTURAS...");
-                }
+                s->fd_pos = s->file_pos;
             }
+            uint32_t want = s->buf_cap;
+            uint32_t rem = s->file_size - s->file_pos;
+            if (want > rem) want = rem;
+            int rd = sceIoRead(s->fd, s->buf, want);
+            s->buf_file_off = s->file_pos;
+            s->buf_len = (rd > 0) ? (uint32_t)rd : 0;
+            s->fd_pos += s->buf_len;
+            if (s->buf_len == 0) break;
+        }
         uint32_t boff = s->file_pos - s->buf_file_off;
         uint32_t avail = s->buf_len - boff;
         uint32_t take = (bytes - done < avail) ? (bytes - done) : avail;
@@ -120,7 +124,7 @@ static u64 g_start_tick = 0;
 
 /* ---- Real PSP sceAudio multi-channel PCM mixer ---- */
 #define MAX_SND_CH    8
-#define AUDIO_SAMPLES 512
+#define AUDIO_SAMPLES 1024
 #define GEN_RING_SZ   16384
 typedef struct {
     volatile int playing;
@@ -157,57 +161,85 @@ static int psp_audio_thread(SceSize args, void *argp) {
     (void)args; (void)argp;
     int ch = sceAudioChReserve(PSP_AUDIO_NEXT_CHANNEL, AUDIO_SAMPLES, PSP_AUDIO_FORMAT_STEREO);
     if (ch < 0) return 0;
+    static int32_t mix_buf[AUDIO_SAMPLES];
     int flip = 0;
     while (g_audio_running) {
         int16_t *out = g_audio_buf[flip];
         flip ^= 1;
-        for (int i = 0; i < AUDIO_SAMPLES; i++) {
-            int32_t mix = 0;
-            for (int c = 0; c < MAX_SND_CH; c++) {
-                SndCh *sc = &g_snd[c];
-                if (!sc->playing || sc->paused) continue;
-                int32_t s = 0;
-                if (sc->gen_cb_fn && sc->ring) {
-                    uint32_t avail = (sc->ring_w - sc->ring_r) & (GEN_RING_SZ - 1u);
-                    if (avail == 0) {
+        int any_active = 0;
+        for (int c = 0; c < MAX_SND_CH; c++) {
+            if (g_snd[c].playing && !g_snd[c].paused) { any_active = 1; break; }
+        }
+        if (!any_active) {
+            memset(out, 0, AUDIO_SAMPLES * 2 * sizeof(int16_t));
+            sceAudioOutputBlocking(ch, PSP_AUDIO_VOLUME_MAX, out);
+            continue;
+        }
+        memset(mix_buf, 0, sizeof(mix_buf));
+        int32_t mvol = g_snd_master_vol;
+        for (int c = 0; c < MAX_SND_CH; c++) {
+            SndCh *sc = &g_snd[c];
+            if (!sc->playing || sc->paused) continue;
+            int32_t g = (sc->vol * mvol) >> 8;
+            uint32_t step = sc->step_fp;
+            if (sc->gen_cb_fn && sc->ring) {
+                const int16_t *ring = sc->ring;
+                uint32_t rr = sc->ring_r;
+                uint32_t rw = sc->ring_w;
+                uint32_t frac = sc->ring_frac;
+                uint32_t avail = (rw - rr) & (GEN_RING_SZ - 1u);
+                for (int i = 0; i < AUDIO_SAMPLES; i++) {
+                    if (avail == 0u) {
                         if (sc->gen_done) {
                             sc->playing = 0;
                             sc->gen_done = 0;
                             sc->need_stop_cb = 1;
                         }
-                        continue;
+                        break;
                     }
-                    s = sc->ring[sc->ring_r & (GEN_RING_SZ - 1u)];
-                    sc->ring_frac += sc->step_fp;
-                    uint32_t adv = sc->ring_frac >> 16;
-                    sc->ring_frac &= 0xFFFFu;
+                    int32_t s = ring[rr & (GEN_RING_SZ - 1u)];
+                    mix_buf[i] += (s * g) >> 8;
+                    frac += step;
+                    uint32_t adv = frac >> 16;
+                    frac &= 0xFFFFu;
                     if (adv > avail) adv = avail;
-                    sc->ring_r = (sc->ring_r + adv) & (GEN_RING_SZ - 1u);
-                } else {
-                    if (!sc->data || sc->num_samples == 0) continue;
-                    uint32_t idx = sc->pos_fp >> 16;
-                    if (idx >= sc->num_samples) {
-                        if (sc->repeat == 0) {
-                            uint32_t lf = (sc->loop_from < sc->num_samples) ? sc->loop_from : 0;
-                            sc->pos_fp = lf << 16;
+                    rr = (rr + adv) & (GEN_RING_SZ - 1u);
+                    avail -= adv;
+                }
+                sc->ring_r = rr;
+                sc->ring_frac = frac;
+            } else {
+                const int16_t *data = sc->data;
+                uint32_t n = sc->num_samples;
+                if (!data || n == 0u) continue;
+                uint32_t pos = sc->pos_fp;
+                int32_t rep = sc->repeat;
+                uint32_t lf = (sc->loop_from < n) ? sc->loop_from : 0u;
+                for (int i = 0; i < AUDIO_SAMPLES; i++) {
+                    uint32_t idx = pos >> 16;
+                    if (idx >= n) {
+                        if (rep == 0) {
+                            pos = lf << 16;
                             idx = lf;
-                        } else if (sc->repeat > 1) {
-                            sc->repeat--;
-                            uint32_t lf = (sc->loop_from < sc->num_samples) ? sc->loop_from : 0;
-                            sc->pos_fp = lf << 16;
+                        } else if (rep > 1) {
+                            rep--;
+                            pos = lf << 16;
                             idx = lf;
                         } else {
                             sc->playing = 0;
                             sc->need_stop_cb = 1;
-                            continue;
+                            break;
                         }
                     }
-                    s = sc->data[idx];
-                    sc->pos_fp += sc->step_fp;
+                    mix_buf[i] += ((int32_t)data[idx] * g) >> 8;
+                    pos += step;
                 }
-                int32_t g = (sc->vol * g_snd_master_vol) >> 8;
-                mix += (s * g) >> 8;
+                sc->pos_fp = pos;
+                sc->repeat = rep;
             }
+        }
+        for (int i = 0; i < AUDIO_SAMPLES; i++) {
+            int32_t mix = mix_buf[i];
             if (mix > 32767) mix = 32767;
             else if (mix < -32768) mix = -32768;
             out[i * 2 + 0] = (int16_t)mix;
@@ -286,9 +318,15 @@ static void pump_gen_audio_callbacks(void) {
             ctx->r[13] = saved_sp;
             memcpy(ctx->r, saved_r, sizeof(saved_r));
             if (got > 1024u) got = 1024u;
-            for (uint32_t i = 0; i < got; i++) {
-                sc->ring[sc->ring_w & (GEN_RING_SZ - 1u)] = tmp_pcm[i];
-                sc->ring_w = (sc->ring_w + 1u) & (GEN_RING_SZ - 1u);
+            if (got > 0u) {
+                uint32_t rw = sc->ring_w & (GEN_RING_SZ - 1u);
+                uint32_t first = GEN_RING_SZ - rw;
+                if (first > got) first = got;
+                memcpy(sc->ring + rw, tmp_pcm, first * sizeof(int16_t));
+                if (got > first) {
+                    memcpy(sc->ring, tmp_pcm + first, (got - first) * sizeof(int16_t));
+                }
+                sc->ring_w = (rw + got) & (GEN_RING_SZ - 1u);
             }
             free_sp -= got;
             if (end_s || got == 0) {
@@ -307,9 +345,7 @@ void s3e_pump_audio(void) {
     pump_gen_audio_callbacks();
 }
 
-/* ---- Log file (disabled in release so real PSP Memory Stick never stalls) ---- */
-static SceUID g_log_fd = -1;
-
+/* ---- Release build: logging disabled (0 Memory Stick I/O overhead) ---- */
 void recomp_log(const char *fmt, ...) {
     (void)fmt;
 }
@@ -427,19 +463,19 @@ void s3e_runtime_init(void) {
     cfg_set("S3E",       "MemSize",               "17000000");
     cfg_set("GX",        "Rasterisation",         "HW");
     cfg_set("GX",        "Transform",             "HW");
-    cfg_set("GX",        "Lighting",              "SW");
+    cfg_set("GX",        "Lighting",              "HW");
     cfg_set("BIOHAZARD", "UsingTouchScreen",       "0");
     cfg_set("BIOHAZARD", "SimulateIPhone",         "0");
     cfg_set("BIOHAZARD", "DisableMaxAspectRatio",  "0");
-    cfg_set("BIOHAZARD", "SerialiseCallbackMs",    "1000");
+    cfg_set("BIOHAZARD", "SerialiseCallbackMs",    "16");
     cfg_set("BIOHAZARD", "SerialiseCallbackBytes", "524288");
+    cfg_set("BIOHAZARD", "SkinCacheMaxVerts",      "4096");
+    cfg_set("BIOHAZARD", "maxParticles",           "80");
     cfg_set("BIOHAZARD", "Language",              "SPANISH");
     cfg_set("BIOHAZARD", "IPhoneJapaneseLanguage","0");
     cfg_set("BIOHAZARD", "UseSecureStorage",      "0");
     cfg_set("BIOHAZARD", "DisableBilling",        "1");
     cfg_set("BIOHAZARD", "ProtectedDZ",           "0");
-    cfg_set("BIOHAZARD", "SerialiseCallbackMs",   "16");
-    cfg_set("BIOHAZARD", "SerialiseCallbackBytes","16384");
 
     extern void psp_savedata_sync_load(void);
     psp_savedata_sync_load();
@@ -464,7 +500,6 @@ void s3e_runtime_shutdown(void) {
     }
     free(g_sw_surface);
     g_sw_surface = NULL;
-    if (g_log_fd >= 0) { sceIoClose(g_log_fd); g_log_fd = -1; }
 }
 
 int s3e_should_quit(void) {
@@ -903,7 +938,11 @@ void s3e_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                     SceOff sz = sceIoLseek(fd, 0, PSP_SEEK_END);
                     sceIoLseek(fd, 0, PSP_SEEK_SET);
                     s->file_size = (sz > 0) ? (uint32_t)sz : 0;
-                    s->buf = (uint8_t *)malloc(FILE_BUF_SIZE);
+                    s->fd_pos = 0;
+                    uint32_t cap = (s->file_size > 0 && s->file_size < FILE_BUF_SIZE) ? s->file_size : FILE_BUF_SIZE;
+                    if (cap < 4096u) cap = 4096u;
+                    s->buf = (uint8_t *)malloc(cap);
+                    s->buf_cap = s->buf ? cap : 0;
                 }
                 snprintf(s->path, sizeof(s->path), "%s", psp_path);
                 recomp_log("s3eFileOpen('%s', '%s') -> fd=%d sz=%u @%ums\n",

@@ -13,6 +13,13 @@ static inline __attribute__((always_inline)) uint32_t rc_ror32(uint32_t v, uint3
 extern int rc_finish_call_slow(ArmCtx *ctx, uint32_t expected_ret, uint32_t caller_sp);
 extern void rc_bx_slow(ArmCtx *ctx, uint32_t target);
 
+#ifdef RE_PROF
+extern volatile const char *g_prof_fn;
+#define RC_PROF_MARK() (g_prof_fn = __func__)
+#else
+#define RC_PROF_MARK() ((void)0)
+#endif
+
 typedef uint32_t __attribute__((may_alias)) rc_u32_a;
 typedef uint16_t __attribute__((may_alias)) rc_u16_a;
 typedef int16_t  __attribute__((may_alias)) rc_s16_a;
@@ -180,6 +187,7 @@ static inline __attribute__((always_inline)) int rc_finish_call(ArmCtx *ctx, uin
 }
 
 #define RC_LOAD_REGS() \
+    RC_PROF_MARK(); \
     uint32_t r0=ctx->r[0], r1=ctx->r[1], r2=ctx->r[2], r3=ctx->r[3]; \
     uint32_t r4=ctx->r[4], r5=ctx->r[5], r6=ctx->r[6], r7=ctx->r[7]; \
     uint32_t r8=ctx->r[8], r9=ctx->r[9], r10=ctx->r[10], r11=ctx->r[11]; \
@@ -196,6 +204,7 @@ static inline __attribute__((always_inline)) int rc_finish_call(ArmCtx *ctx, uin
 } while (0)
 
 #define RC_RELOAD_REGS() do { \
+    RC_PROF_MARK(); \
     r0=ctx->r[0]; r1=ctx->r[1]; r2=ctx->r[2]; r3=ctx->r[3]; \
     r4=ctx->r[4]; r5=ctx->r[5]; r6=ctx->r[6]; r7=ctx->r[7]; \
     r8=ctx->r[8]; r9=ctx->r[9]; r10=ctx->r[10]; r11=ctx->r[11]; \
