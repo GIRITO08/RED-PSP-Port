@@ -477,9 +477,7 @@ void s3e_runtime_init(void) {
     cfg_set("BIOHAZARD", "DisableBilling",        "1");
     cfg_set("BIOHAZARD", "ProtectedDZ",           "0");
 
-    extern void psp_savedata_sync_load(void);
-    psp_savedata_sync_load();
-
+    /* Use the game's original native save system (data/savedata1.i3d / savedata2.i3d) directly */
     recomp_log("s3e_runtime_init: loaded %d ICF entries\n", g_cfg_count);
 }
 
@@ -546,15 +544,8 @@ int g_psp_x_held = 0;         /* Gates Event_PlayerAction (fn_08B09C): ONLY X ca
 static uint32_t get_real_ms(void);
 
 void s3e_trigger_savedata_ui(const char *path) {
-    if (g_gameplay_frames <= 20u) return;
-    uint32_t now = get_real_ms();
-    if (g_last_save_ui_ms != 0u && (now - g_last_save_ui_ms) < 4000u) return;
-    g_last_save_ui_ms = now;
-    extern void psp_savedata_show_save(const char *src_path);
-    psp_savedata_show_save(path);
-    sceCtrlPeekBufferPositive(&g_pad, 1);
-    g_prev_pad = g_pad;
-    g_last_save_ui_ms = get_real_ms();
+    /* Disabled: use the original game's native save system directly without PSP Savedata UI */
+    (void)path;
 }
 
 void s3e_poll_psp_input(void) {
@@ -901,9 +892,12 @@ void s3e_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             }
             if (fname && strstr(fname, "storyMode.group.bin")) {
                 static int s_played_intro = 0;
-                if (!s_played_intro) {
+                SceIoStat st_sv;
+                int has_save = (sceIoGetstat("data/savedata1.i3d", &st_sv) >= 0 ||
+                                sceIoGetstat("data/savedata2.i3d", &st_sv) >= 0);
+                if (!s_played_intro && !has_save) {
                     s_played_intro = 1;
-                    recomp_log("Playing intro.pspv before Story Mode!\n");
+                    recomp_log("Playing intro.pspv before Story Mode (New Game)!\n");
                     gles_play_pspv("data/intro.pspv");
                 }
             }
@@ -924,10 +918,14 @@ void s3e_import_call(ArmCtx *ctx, uint32_t imp_idx) {
                 }
             }
 
-            int is_write = (mode != NULL && (strchr(mode, 'w') != NULL || strchr(mode, '+') != NULL || strchr(mode, 'a') != NULL));
-            int flags = (mode != NULL && strchr(mode, 'w') != NULL)
-                ? (PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC)
-                : (is_write ? (PSP_O_RDWR | PSP_O_CREAT) : PSP_O_RDONLY);
+            int has_w = (mode != NULL && strchr(mode, 'w') != NULL);
+            int has_a = (mode != NULL && strchr(mode, 'a') != NULL);
+            int has_p = (mode != NULL && strchr(mode, '+') != NULL);
+            int is_write = (has_w || has_a || has_p);
+            int flags = PSP_O_RDONLY;
+            if (has_w)      flags = (has_p ? PSP_O_RDWR : PSP_O_WRONLY) | PSP_O_CREAT | PSP_O_TRUNC;
+            else if (has_a) flags = (has_p ? PSP_O_RDWR : PSP_O_WRONLY) | PSP_O_CREAT | PSP_O_APPEND;
+            else if (has_p) flags = PSP_O_RDWR | PSP_O_CREAT;
             SceUID fd = sceIoOpen(psp_path, flags, 0777);
             if (fd >= 0) {
                 S3eFileSlot *s = alloc_file_slot();
@@ -1028,7 +1026,17 @@ void s3e_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             const void *src = (const void *)r0;
             uint32_t elem = r1, count = r2;
             S3eFileSlot *s = (S3eFileSlot *)r3;
-            if (!s || !s->used || elem == 0 || s->is_mem || s->is_user || s->fd < 0) { ctx->r[0] = 0; return; }
+            if (!s || !s->used || elem == 0) { ctx->r[0] = 0; return; }
+            if (s->is_mem) {
+                uint32_t bytes = elem * count;
+                uint32_t rem = (s->mem_pos < s->mem_size) ? (s->mem_size - s->mem_pos) : 0u;
+                uint32_t take = (bytes < rem) ? bytes : rem;
+                if (take && src && s->mem_buf) memcpy(s->mem_buf + s->mem_pos, src, take);
+                s->mem_pos += take;
+                ctx->r[0] = take / elem;
+                return;
+            }
+            if (s->is_user || s->fd < 0) { ctx->r[0] = 0; return; }
             int wr = sceIoWrite(s->fd, src, elem * count);
             if (wr > 0) s->is_write = 1;
             ctx->r[0] = (wr > 0) ? ((uint32_t)wr / elem) : 0;
@@ -1170,9 +1178,27 @@ void s3e_import_call(ArmCtx *ctx, uint32_t imp_idx) {
             return;
         }
         case IMP_s3eFileGetError:  ctx->r[0] = (uint32_t)g_file_err; g_file_err = 0; return;
+        case IMP_s3eFileDelete: {
+            const char *fname = (const char *)r0;
+            if (fname) {
+                char psp_path[256];
+                resolve_game_path(fname, psp_path, sizeof(psp_path));
+                sceIoRemove(psp_path);
+            }
+            ctx->r[0] = 0;
+            return;
+        }
+        case IMP_s3eFileMakeDirectory: {
+            const char *fname = (const char *)r0;
+            if (fname) {
+                char psp_path[256];
+                resolve_game_path(fname, psp_path, sizeof(psp_path));
+                sceIoMkdir(psp_path, 0777);
+            }
+            ctx->r[0] = 0;
+            return;
+        }
         case IMP_s3eFileFlush:
-        case IMP_s3eFileDelete:
-        case IMP_s3eFileMakeDirectory:
         case IMP_s3eFileGetFileInt:
             ctx->r[0] = 0;
             return;

@@ -45,28 +45,49 @@ static uint64_t stat_mtime_key(const char *path) {
     return k ? k : 1ULL;
 }
 
-/* On boot, find the most recent official PSP Savedata across slots 0000..0002,
- * mirror it into data/savedata1.i3d, and remove any stale data/savedata2.i3d
- * so the game's LoadGame (fn_0839BC) always loads the saved progress! */
+/* On boot, compare local data/savedata1.i3d & data/savedata2.i3d against official PSP Savedata
+ * on both ms0:/ (PSP 2000/3000/Vita/PPSSPP) and ef0:/ (PSP Go).
+ * NEVER overwrite a newer local auto-save with an older Savedata slot!
+ * Always place the single newest save at data/savedata1.i3d and remove stale data/savedata2.i3d
+ * so the game's LoadGame (fn_0839BC) always loads the latest progress! */
 void psp_savedata_sync_load(void) {
-    const char *best_path = NULL;
-    uint64_t best_t = 0ULL;
+    uint64_t t1 = stat_mtime_key("data/savedata1.i3d");
+    uint64_t t2 = stat_mtime_key("data/savedata2.i3d");
+    uint64_t local_best_t = (t2 > t1) ? t2 : t1;
+
+    static const char * const devs[] = { "ms0:", "ef0:", NULL };
+    const char *best_sd_path = NULL;
+    uint64_t best_sd_t = 0ULL;
     char cand[128];
     static char best_buf_path[128];
-    for (int i = 0; g_save_name_list[i][0] != '\0'; i++) {
-        snprintf(cand, sizeof(cand), "ms0:/PSP/SAVEDATA/%s%s/%s", SAVE_GAME_ID, g_save_name_list[i], SAVE_FILE_NAME);
-        uint64_t t = stat_mtime_key(cand);
-        if (t > best_t) {
-            best_t = t;
-            strncpy(best_buf_path, cand, sizeof(best_buf_path) - 1);
-            best_buf_path[sizeof(best_buf_path) - 1] = '\0';
-            best_path = best_buf_path;
+    for (int d = 0; devs[d] != NULL; d++) {
+        for (int i = 0; g_save_name_list[i][0] != '\0'; i++) {
+            snprintf(cand, sizeof(cand), "%s/PSP/SAVEDATA/%s%s/%s", devs[d], SAVE_GAME_ID, g_save_name_list[i], SAVE_FILE_NAME);
+            uint64_t t = stat_mtime_key(cand);
+            if (t > best_sd_t) {
+                best_sd_t = t;
+                strncpy(best_buf_path, cand, sizeof(best_buf_path) - 1);
+                best_buf_path[sizeof(best_buf_path) - 1] = '\0';
+                best_sd_path = best_buf_path;
+            }
         }
     }
-    if (!best_path) return;
+
+    const char *copy_src = NULL;
+    if (best_sd_path && best_sd_t > local_best_t) {
+        copy_src = best_sd_path;
+    } else if (t2 > t1 && t2 > 0ULL) {
+        /* Local savedata2.i3d is newer than savedata1.i3d -> promote it to savedata1.i3d */
+        copy_src = "data/savedata2.i3d";
+    } else {
+        /* Local savedata1.i3d is already newest (or no saves exist yet) */
+        if (t1 > 0ULL && t2 > 0ULL) sceIoRemove("data/savedata2.i3d");
+        return;
+    }
+
     uint32_t sz = 0;
-    void *buf = read_small_file(best_path, &sz);
-    if (!buf) return;
+    void *buf = read_small_file(copy_src, &sz);
+    if (!buf || sz == 0) { free(buf); return; }
     SceUID fd = sceIoOpen("data/savedata1.i3d", PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, 0777);
     if (fd >= 0) {
         sceIoWrite(fd, buf, sz);
